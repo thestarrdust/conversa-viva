@@ -25,8 +25,33 @@ const PADRAO = {
 
 const VERSAO = 7;
 
+/* ================= relógio =================
+   Este código roda num quadro escondido da página, e o navegador atrasa os relógios de quadros escondidos para uma volta
+   por segundo: cada passo (enviar, mostrar a resposta, guardar) esperava até 1 s à toa, inclusive os passos do Perchance.
+   Enquanto algo está acontecendo, um segundo relógio, fora do quadro, avisa na hora certa. Parado, ele não gasta nada.
+   O relógio normal continua valendo: o que tocar primeiro vence, então nada depende só do segundo. */
+const relogio = (() => {
+  const nativo = window.setTimeout.bind(window), cancelar = window.clearTimeout.bind(window), marcados = new Map(); let fora = null, ate = 0;
+  const tocar = id => { const t = marcados.get(id); if (!t) return; marcados.delete(id); cancelar(id); t.f(...t.a); };
+  const mandar = (id, t) => { const falta = t.fim - Date.now(); if (!t.foi && falta < 5000) { t.foi = true; fora.postMessage([id, Math.max(0, falta)]); } };
+  try {
+    fora = new Worker(URL.createObjectURL(new Blob(["onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])"], { type: "text/javascript" })));
+    fora.onmessage = e => tocar(e.data); fora.onerror = () => { fora = null; };
+    window.setTimeout = (f, ms, ...a) => {
+      if (typeof f !== "function") return nativo(f, ms, ...a);
+      const id = nativo(() => tocar(id), ms), t = { f, a, fim: Date.now() + (+ms || 0) }; marcados.set(id, t);
+      if (fora && Date.now() < ate) mandar(id, t);
+      return id;
+    };
+    window.clearTimeout = id => { marcados.delete(id); cancelar(id); };
+  } catch (e) { fora = null; }
+  return { // acelera por alguns segundos, inclusive o que já estava marcado
+    acelerar() { if (!fora || document.hidden) return; ate = Date.now() + 5000; for (const [id, t] of marcados) mandar(id, t); },
+  };
+})();
+
 /* ================= utilidades ================= */
-const espera = ms => new Promise(r => setTimeout(r, ms));
+const espera = ms => { relogio.acelerar(); return new Promise(r => setTimeout(r, ms)); };
 const copia = o => JSON.parse(JSON.stringify(o ?? null));
 const sorteia = l => l[Math.floor(Math.random() * l.length)];
 const limite = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -169,6 +194,7 @@ function podar() {
 const ouvintes = new Set();
 window.addEventListener("message", e => {
   const d = e.data; if (!d) return;
+  relogio.acelerar();
   if (d.cvMudou || d.cvPede || d.cvToma) return deOutra(d, e.source);
   if (e.source !== window.parent) return;
   const novo = d.type === "event" && d.data?.updates?.character?.customData; // o que outra conversa do mesmo personagem gravou chega aqui
