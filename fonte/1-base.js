@@ -1,0 +1,244 @@
+// =====================================================================
+//  CONVERSA VIVA — código personalizado para o Perchance (ai-character-chat)
+//  Quem carrega este arquivo é o trecho curto que fica no campo "custom code" do personagem.
+//  Quase tudo se ajusta no painel, dentro da conversa (mais > painel). Aqui ficam só os padrões:
+// =====================================================================
+const PADRAO = {
+  quem: "auto",      // quem responde em grupo: "auto" (quem fizer sentido), "manual" (só quem você tocar) ou "perchance" (jeito original)
+  falas: 2,          // no automático, até quantas falas por rodada (1 a 4)
+  modo: "vivo",      // "vivo" = cara a cara · "cel" = mensagens de celular
+  tema: "whats",     // whats, claro, roxo, insta, pagina
+  sug: true,         // sugestões do que você pode dizer
+  humor: true,       // humor, afeto, lembranças e relação entre as pessoas
+  volta: true,       // o que ficou em aberto volta depois, com consequência
+  reac: true,        // reações com emoji
+  cenaAuto: true,    // o cenário acompanha a história sozinho
+  fundo: true,       // cenário desenhado atrás da conversa (não gasta internet)
+  anima: true,       // cenário com movimento
+  hora: false,       // mostra a hora nas mensagens
+  voz: false,        // lê as falas em voz alta
+  som: false,        // som ambiente
+  presenca: true,    // quem se despede vai embora de verdade (dá para chamar de volta)
+  silencio: false,   // alguém puxa assunto se ninguém falar nada
+  limpeza: true,     // corta falas de outra pessoa e frases de robô
+};
+
+const VERSAO = 7;
+
+/* ================= utilidades ================= */
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const copia = o => JSON.parse(JSON.stringify(o ?? null));
+const sorteia = l => l[Math.floor(Math.random() * l.length)];
+const limite = (n, a, b) => Math.max(a, Math.min(b, n));
+const semAcento = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const bonito = n => String(n || "").trim().replace(/^\p{Ll}/u, c => c.toUpperCase());
+// deixa um texto seguro para entrar no HTML da mensagem
+const esc = s => String(s ?? "").replace(/\s+/g, " ").replace(/[&<>"'~`*_\[\]\\]/g, c => "&#" + c.charCodeAt(0) + ";");
+const base64 = t => { let b = ""; for (const x of new TextEncoder().encode(t)) b += String.fromCharCode(x); return btoa(b); };
+const svgUrl = t => "data:image/svg+xml;base64," + base64(t);
+const novoId = () => Math.random().toString(36).slice(2, 10);
+
+// marca invisível que os botões colocam no fim da sua mensagem para dizer quem deve responder
+const [ZERO, UM, FIM] = [8203, 8204, 8291].map(c => String.fromCharCode(c));
+const marca = n => FIM + [...n.toString(2).padStart(6, "0")].map(b => b === "1" ? UM : ZERO).join("") + FIM;
+const RE_MARCA = /\u2063([\u200B\u200C]{6})\u2063/g;
+const lerMarca = s => { let n = null; const t = String(s || "").replace(RE_MARCA, (_, b) => { n = parseInt(b.replace(/\u200B/g, "0").replace(/\u200C/g, "1"), 2); return ""; }); return { n, t: t.trim() }; };
+const puro = s => String(s || "").replace(RE_MARCA, "").replace(/<image>[\s\S]*?<\/image>/gi, " [imagem] ").replace(/<!-{2}[\s\S]*?-{2}>/g, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+/* ================= estado (guardado na própria conversa) ================= */
+const CORES = ["#e0569b", "#2f9df4", "#1fae7f", "#d9902a", "#9270f2", "#e8683f", "#17a7b8", "#c25bd0", "#7aa82f", "#e0505a"];
+const antigo = copia(oc.thread.customData) || {};
+const S = { ...antigo, v: VERSAO };
+S.cfg = S.cfg || {}; S.gente = S.gente || []; S.cena = S.cena || {};
+S.fatos = (S.fatos || []).map(f => typeof f === "string" ? { t: f } : f).filter(f => f?.t); // { t: texto, ns: quem não sabe }
+S.fios = S.fios || []; // o que ficou em aberto: { t: texto, r: rodadas desde então }
+S.aus = S.aus || [];   // quando alguém esteve fora: { p, de, ate } (ids das mensagens)
+for (const k of ["horas", "reacoes", "pens", "rel", "ev"]) S[k] = S[k] || {}; // rel: "a>b" = o que a sente por b · ev: o que cada narração mudou
+S.ef = S.ef || [];     // o que cada troca de falas causou (para desfazer se ela for apagada)
+S.memoria = typeof S.memoria === "string" ? S.memoria : "";
+S.falando = null; S.erro = null; S.mais = false;
+for (const k of ["sugestoes", "contador", "hum", "lemb"]) delete S[k];
+// Conversa duplicada, ou importada junto com outras: o Perchance troca o número de todas as mensagens, e o que foi guardado precisa acompanhar.
+const numeros = () => oc.thread.messages.map(m => m.id).filter(n => n != null).sort((a, b) => a - b);
+const faixas = l => { const o = []; for (const n of l) { const u = o.at(-1); if (u && n === u[1] + 1) u[1] = n; else o.push([n, n]); } return o.map(([a, b]) => a === b ? a : a + "-" + b).join(); }; // 1,2,3,7 vira "1-3,7"
+const deFaixas = t => String(t || "").split(",").filter(Boolean).flatMap(x => { const [a, b = a] = x.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+function acompanharCopia() {
+  const novos = numeros(), velhos = deFaixas(S.ids), ha = new Set(novos);
+  if (!novos.length || !velhos.length || velhos.some(n => ha.has(n))) return false;
+  const mapa = new Map(velhos.map((v, i) => [v, novos[i]])), certo = id => mapa.get(id), perto = id => id == null ? null : certo(id) ?? certo(velhos.findLast(v => v < id)) ?? 0;
+  for (const a of S.aus) { a.de = perto(a.de); a.ate = perto(a.ate); }
+  for (const k of ["horas", "reacoes", "pens", "ev"]) S[k] = Object.fromEntries(Object.entries(S[k]).map(([id, v]) => [certo(+id), v]).filter(([id]) => id != null));
+  S.ef = S.ef.map(e => ({ ...e, u: e.u == null ? null : certo(e.u), r: e.r.map(certo), nar: e.nar.map(certo).filter(id => id != null), p: Object.fromEntries(Object.entries(e.p).map(([k, x]) => [k, { ...x, m: certo(x.m) }])) }))
+    .filter(e => e.u !== undefined && e.r.every(id => id != null) && Object.values(e.p).every(x => x.m != null));
+  for (const k of ["medida", "ate", "hk"]) if (S[k]) S[k] = perto(S[k]) || null;
+  S.hist = false; for (const k of ["tid", "hq", "hv", "hp", "sug", "pa"]) delete S[k]; // a cópia é outra conversa: não divide a história até você ligar
+  return true;
+}
+const eraCopia = acompanharCopia();
+const cfg = k => S.cfg[k] ?? PADRAO[k];
+let iniciou = false;
+
+const nomePrincipal = () => oc.thread.character.name || oc.character.name || "Personagem";
+const nomeEu = () => bonito(oc.thread.userCharacter.name || oc.character.userCharacter?.name || oc.userCharacter?.name || "Você");
+const nomeDe = p => p.id === "m" ? nomePrincipal() : p.nome;
+const nomeB = p => bonito(nomeDe(p));
+const trocar = (t, n) => String(t || "").replace(/\{\{user\}\}/gi, nomeEu()).replace(/\{\{char\}\}/gi, bonito(n));
+const descDe = p => trocar(p.id === "m" ? (oc.thread.character.roleInstruction || oc.character.roleInstruction) : p.desc, nomeDe(p)).trim();
+// "Vida própria" (o que a pessoa quer, teme e esconde) pode vir no fim da ficha ou do painel; o painel vale mais
+const RE_VIDA = /(^|\n)\s*vida pr[oó]pria\s*:/i;
+const fichaDe = p => { const d = descDe(p), k = d.search(RE_VIDA); return k < 0 ? d : d.slice(0, k).trim(); };
+const vidaDe = p => { const d = descDe(p), k = d.search(RE_VIDA); return trocar(p.vida, nomeDe(p)).trim() || (k < 0 ? "" : d.slice(k).trim().replace(/^vida pr[oó]pria\s*:\s*/i, "")); };
+const lembreteDe = p => trocar(p.id === "m" ? (oc.thread.character.reminderMessage || oc.character.reminderMessage) : p.lemb, nomeDe(p)).trim();
+const fichaEu = () => trocar(oc.thread.userCharacter.roleInstruction || oc.character.userCharacter?.roleInstruction || oc.userCharacter?.roleInstruction, nomeEu()).trim();
+// Dados guardados no personagem (valem para todas as conversas dele). Outra conversa pode ter gravado depois que esta
+// abriu, então vale sempre a cópia mais nova que o Perchance mandou, e as mudanças são refeitas por cima dela.
+let PD = copia(oc.character.customData) || {}, mudPers = [], pdQ = Date.now();
+const noPersonagem = f => { const id = PD.cvid || novoId(), g = d => { d.cvid ||= id; f(d); }; g(PD); mudPers.push(g); return salvar(); };
+const receberPD = novo => { PD = novo; pdQ = Date.now(); for (const f of mudPers) f(PD); chegouPD(); };
+// Conversas do mesmo personagem abertas na mesma página se avisam quando uma grava (o Perchance só manda a cópia nova junto com uma mensagem).
+// O aviso vai sem conteúdo nenhum; os dados só vão para quem responde com o código certo.
+const souEu = () => PD.cvid ? PD.cvid + "|" + semAcento(oc.character.name) : null;
+function avisarOutras() { try { for (let i = 0; i < parent.length; i++) if (parent[i] !== window) parent[i].postMessage({ cvMudou: souEu() }, "*"); } catch (e) { /* sem acesso às outras */ } }
+function deOutra(d, quem) {
+  const eu = souEu(); if (!eu || !quem || quem === window) return;
+  if (d.cvMudou === eu) quem.postMessage({ cvPede: eu }, "*");
+  else if (d.cvPede === eu) quem.postMessage({ cvToma: eu, PD: copia(PD) }, "*");
+  else if (d.cvToma === eu && d.PD) receberPD(d.PD);
+}
+const pdNovo = () => Date.now() - pdQ < 3e5; // a cópia é recente o bastante para gravar por cima
+window.cvGuarda = cv => noPersonagem(d => { if (!(d.cv?.v > cv.v)) d.cv = cv; }); // o carregador usa para guardar uma versão nova do código
+const catalogo = () => copia(PD.catalogo) || [];
+const presentes = () => S.gente.filter(p => p.aqui !== false);
+const emGrupo = () => S.gente.length > 1;
+const motor = () => emGrupo() && cfg("quem") !== "perchance"; // true = este código cuida das respostas
+const corDe = p => p?.cor || CORES[[...semAcento(p ? nomeDe(p) : "")].reduce((a, c) => a + c.charCodeAt(0), 0) % CORES.length];
+const letra = (n, cor) => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${cor}"/><text x="32" y="43" font-size="31" font-family="sans-serif" font-weight="600" fill="#fff" text-anchor="middle">${(bonito(n)[0] || "?").replace(/[<&]/g, "?")}</text></svg>`);
+const fotoPrincipal = () => { const u = oc.thread.character.avatar?.url || oc.character.avatar?.url || ""; return u; };
+const rosto = p => p.foto || (p.id === "m" && /^https?:/.test(fotoPrincipal()) ? fotoPrincipal() : "") || letra(nomeDe(p), corDe(p));
+
+function novaPessoa(o) {
+  const usados = new Set(S.gente.map(p => p.c)); let c = 1; while (usados.has(c)) c++;
+  return { id: o.id || "p" + novoId(), c, aqui: true, ...o };
+}
+function autorDe(m) {
+  if (m.author !== "ai") return null;
+  const n = semAcento(m.name || nomePrincipal());
+  return S.gente.find(p => semAcento(nomeDe(p)) === n) || null;
+}
+
+// descobre quem participa: personagem principal + quem foi adicionado pelos botões do Perchance
+function sincronizar() {
+  let mudou = false;
+  if (!S.gente.some(p => p.id === "m")) { S.gente.unshift(novaPessoa({ id: "m" })); mudou = true; }
+  const juntar = s => semAcento(s).replace(/\s+/g, "");
+  for (const b of copia(oc.thread.shortcutButtons) || []) {
+    const k = String(b.message || "").match(/\/ai @([^#\s]+)#(\d+)/);
+    if (!k || (S.fora || []).includes(+k[2])) continue;
+    const igual = S.gente.find(p => juntar(nomeDe(p)) === juntar(k[1]));
+    if (igual) { if (igual.id !== "m" && igual.real !== +k[2]) { igual.real = +k[2]; mudou = true; } continue; }
+    const conhecida = catalogo().find(c => juntar(c.nome) === juntar(k[1]));
+    S.gente.push(novaPessoa({ nome: conhecida?.nome || k[1], desc: conhecida?.desc || "", lemb: conhecida?.lemb || "", foto: conhecida?.foto || "", vida: conhecida?.vida || "", real: +k[2], semFicha: !conhecida }));
+    if (antigo.v || iniciou) S.aus.push({ p: S.gente.at(-1).id, de: null, ate: oc.thread.messages.at(-1)?.id ?? 0 }); // chegou agora: não viu o que veio antes
+    mudou = true;
+  }
+  return mudou;
+}
+const chegouGente = sincronizar(); // já deixa a lista pronta antes de desenhar qualquer coisa
+
+/* ================= conversa com o Perchance =================
+   Regras do Perchance que este código respeita:
+   1) quando mensagens e outros dados mudam juntos, ele salva só as mensagens;
+   2) se a lista de mensagens mudou no meio do caminho, ele descarta a nossa mudança.
+   Por isso as gravações abaixo são separadas e conferidas. */
+let emEvento = 0, esperandoSync = null, fila = Promise.resolve();
+const naFila = f => { const r = fila.then(f); fila = r.catch(e => console.error("Conversa Viva:", e)); return r; };
+async function quieto() {
+  for (let i = 0; i < 160; i++) {
+    const preso = esperandoSync && oc.thread.messages === esperandoSync.ref && Date.now() - esperandoSync.t < 5000;
+    if (!emEvento && !preso) return;
+    await espera(35);
+  }
+}
+function podar() {
+  const ids = new Set(oc.thread.messages.slice(-220).map(m => String(m.id)));
+  S.aus = S.aus.filter(a => S.gente.some(p => p.id === a.p)).slice(-40);
+  for (const k of ["horas", "reacoes", "pens", "ev"]) for (const id in S[k]) if (!ids.has(id)) delete S[k][id];
+  S.ids = faixas(numeros());
+}
+// escuta as respostas do Perchance: "lista" = as mensagens foram gravadas ou recusadas; "fim" = terminou de tratar o que mandamos
+const ouvintes = new Set();
+window.addEventListener("message", e => {
+  const d = e.data; if (!d) return;
+  if (d.cvMudou || d.cvPede || d.cvToma) return deOutra(d, e.source);
+  if (e.source !== window.parent) return;
+  const novo = d.type === "event" && d.data?.updates?.character?.customData; // o que outra conversa do mesmo personagem gravou chega aqui
+  if (novo) receberPD(novo);
+  if (d.type === "syncMessages") voltouApagada(d.messages || []);
+  if (!ouvintes.size) return;
+  if (d.type === "syncMessages") for (const f of [...ouvintes]) f("lista", d.messages || []);
+  else if (!d.type && d.success === true && d.result === null) for (const f of [...ouvintes]) f("fim");
+});
+// Guarda o estado (e os botões). Se a gravação foi junto com mensagens, o Perchance ignora o estado (regra 1): então grava de novo.
+let salvando = null, falta = false, botoesNovos = null, botoesVez = null;
+function salvar() { falta = true; return salvando ||= naFila(gravar).finally(() => { salvando = null; if (falta) salvar(); }); }
+async function gravar() {
+  await espera(20); await quieto();
+  falta = false; podar();
+  const ref = oc.thread.messages, n = S.n = (S.n || 0) + 1, c = copia(S), b = botoesNovos, t0 = Date.now(); let lido = false, fim = "";
+  Object.defineProperty(c, "n", { enumerable: true, configurable: true, get() { lido = true; return n; } }); // avisa quando o Perchance lê os dados
+  const ouvir = tipo => { if (lido && !fim) fim = tipo; };
+  ouvintes.add(ouvir);
+  if (b) oc.thread.shortcutButtons = b.map((x, i) => i ? x : { ...x, cv: n });
+  const mp = mudPers.length; if (mp) oc.character.customData = copia(PD);
+  oc.thread.customData = c;
+  while (!fim && oc.thread.messages === ref && Date.now() - t0 < 6000) await espera(15);
+  ouvintes.delete(ouvir);
+  if (fim === "lista" || oc.thread.messages !== ref) { falta = true; return; }
+  if (mp) { mudPers.splice(0, mp); avisarOutras(); }
+  if (b && botoesNovos === b) { // o Perchance desenha os botões como eram antes da gravação: uma segunda vez mostra os certos
+    if (botoesVez === b) botoesNovos = botoesVez = null; else { botoesVez = b; falta = true; }
+  }
+}
+// muda mensagens e só dá por feito quando o Perchance devolve a lista já com a mudança (senão, tenta de novo)
+const mudar = (fazer, confere) => naFila(async () => {
+  for (let t = 0; t < 5; t++) {
+    await quieto();
+    const ref = oc.thread.messages, t0 = Date.now(); let lido = false, fim = null, lista = null, falhou = 0;
+    Object.defineProperty(ref, "toJSON", { configurable: true, value() { lido = true; return this; } }); // avisa quando o Perchance lê a lista
+    const ouvir = (tipo, l) => {
+      if (!lido || fim !== null) return;
+      if (tipo === "lista") { if (confere(l)) { lista = l; fim = true; } else falhou = Date.now(); }
+      else if (falhou || !confere(oc.thread.messages)) fim = false; else fim = true;
+    };
+    if (fazer(ref) === false) return false;
+    ouvintes.add(ouvir);
+    while (fim === null && Date.now() - t0 < 15000) {
+      if (!lido && oc.thread.messages !== ref) fim = false; // a lista foi trocada antes de a mudança sair daqui
+      else if (falhou && Date.now() - falhou > 3000) fim = false;
+      else await espera(20);
+    }
+    ouvintes.delete(ouvir);
+    if (fim !== false) return lista || true; // deu certo (ou demorou demais: não repete, para não duplicar)
+    await espera(60);
+  }
+  return false;
+});
+// O que um evento mudou também pode ser descartado (regra 2). "quero" anota como a mensagem deve ficar e "conferir" garante depois.
+const desejos = new Map();
+const quero = (id, d) => { if (id != null) desejos.set(id, { ...desejos.get(id), ...d }); };
+const faltaFazer = l => [...desejos].filter(([id, d]) => { const m = l.find(x => x.id === id); return m && (d.apaga || ("content" in d && m.content !== d.content) || ("expectsReply" in d && (m.expectsReply ?? null) !== d.expectsReply)); });
+async function conferir() {
+  if (!desejos.size) return;
+  await mudar(l => {
+    const f = faltaFazer(l); if (!f.length) return false;
+    for (const [id, d] of f) { const i = l.findIndex(x => x.id === id); if (d.apaga) l.splice(i, 1); else for (const k in d) l[i][k] = copia(d[k]); }
+  }, l => !faltaFazer(l).length);
+  desejos.clear();
+}
+const evento = f => async e => {
+  emEvento++;
+  const ref = oc.thread.messages; let mexeu = false;
+  try { mexeu = await f(e); } catch (x) { console.error("Conversa Viva:", x); }
+  if (mexeu) { esperandoSync = { ref, t: Date.now() }; depois(conferir); }
+  emEvento--;
+};

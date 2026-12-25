@@ -1,0 +1,220 @@
+
+/* ================= painel (abre ao lado no computador e em tela cheia no celular) ================= */
+let raiz = null, aba = "pessoas", rasc = null, novaP = { nome: "", desc: "" }, trabalhando = "", abertos = new Set();
+const h = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const ABAS = { pessoas: "Pessoas", cena: "Cena", memoria: "Memória", ajustes: "Ajustes", ajuda: "Ajuda" };
+function abrirPainel(a) {
+  if (a && ABAS[a]) aba = a;
+  if (!raiz) montarPainel();
+  rasc = novoRasc(); pintar(); raiz.scrollTop = 0; oc.window.show({ width: 390 }); S.pa = 1;
+}
+function fecharPainel() { oc.window.hide(); delete S.pa; salvar(); }
+function montarPainel() {
+  document.head.insertAdjacentHTML("beforeend", `<style>
+#cv{--f:#0d1418;--c:#162127;--c2:#1f2d34;--t:#e8eff2;--m:#93a5ae;--b:#2b3b44;--a:#00c298;--at:#04231c;--p:#ff7d7d;position:fixed;inset:0;overflow-y:auto;background:var(--f);color:var(--t);font:400 15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+@media(prefers-color-scheme:light){#cv{--f:#eef2f3;--c:#fff;--c2:#eaf0f2;--t:#14212a;--m:#5c6f79;--b:#d3dde1;--a:#00806a;--at:#fff;--p:#c23636}}
+#cv *{box-sizing:border-box}#cv header{position:sticky;top:0;z-index:5;background:var(--f);padding:.6rem 3.4rem 0 .8rem}
+#cv header .l{display:flex;align-items:center;gap:.7rem;min-height:2rem}#cv header b{font-size:1.02rem}
+#cv button{font:600 .88rem/1.2 inherit;font-family:inherit;color:var(--t);background:var(--c2);border:0;border-radius:8px;padding:.6rem .85rem;cursor:pointer}
+#cv button:active{opacity:.75}#cv button:focus-visible{outline:2px solid var(--a);outline-offset:2px}#cv button.ok{background:var(--a);color:var(--at)}#cv button.x{color:var(--p)}#cv button:disabled{opacity:.5}
+#cv nav{display:grid;grid-template-columns:repeat(5,1fr);margin:.45rem -3.4rem 0 -.8rem;padding:0 .4rem;border-bottom:1px solid var(--b)}
+#cv nav button{border-radius:0;padding:.7rem .1rem .65rem;font-size:.84rem;font-weight:500;background:transparent;color:var(--m);border-bottom:2px solid transparent;margin-bottom:-1px}#cv nav button.on{color:var(--t);border-bottom-color:var(--a)}
+#cv main{padding:.9rem .8rem 5rem;display:grid;gap:.75rem;max-width:560px;margin:0 auto}
+#cv .k{background:var(--c);border-radius:10px;padding:.85rem .9rem}#cv h3{font-size:.95rem;margin:0 0 .5rem}#cv small,#cv .m{color:var(--m);font-size:.82rem}#cv p{margin:.2rem 0 .6rem}
+#cv .topo{display:flex;align-items:center;gap:.75rem}#cv .topo img{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none}#cv .topo .i{flex:1;min-width:0}
+#cv .bar{height:3px;background:var(--b);margin-top:.4rem}#cv .bar i{display:block;height:100%;background:var(--a)}
+#cv label.c{display:block;margin:.7rem 0 0;font-size:.82rem;color:var(--m)}#cv textarea,#cv input[type=text]{width:100%;margin-top:.3rem;font:400 16px/1.4 inherit;font-family:inherit;color:var(--t);background:var(--f);border:1px solid var(--b);border-radius:8px;padding:.6rem .7rem}#cv textarea{min-height:7rem;resize:vertical}
+#cv input[type=range]{width:100%;accent-color:var(--a);margin:.35rem 0 0}#cv details summary{cursor:pointer;color:var(--m);font-size:.86rem;padding:.55rem 0 0;list-style-position:inside}
+#cv .r{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}#cv .r button.on{background:var(--a);color:var(--at)}#cv .r button{font-weight:500}#cv .r img{width:24px;height:24px;border-radius:50%;object-fit:cover;vertical-align:-7px;margin:-3px .4rem -3px -.3rem}
+#cv .sw{position:relative;width:46px;height:27px;flex:none}#cv .sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}#cv .sw span{position:absolute;inset:0;border-radius:99px;background:var(--b);transition:.15s}#cv .sw span:after{content:"";position:absolute;width:21px;height:21px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.15s}#cv .sw input:checked+span{background:var(--a)}#cv .sw input:checked+span:after{left:22px}#cv .sw input:focus-visible+span{outline:2px solid var(--t);outline-offset:2px}
+#cv .li{display:flex;align-items:center;gap:.7rem;padding:.55rem 0;border-top:1px solid var(--b)}#cv .li:first-of-type{border-top:0}#cv .li>div:first-child{flex:1}#cv .li button{padding:.35rem .6rem}
+#cv .pre{display:block;width:100%;height:132px;object-fit:cover;object-position:50% 36%;border-radius:8px}#cv .fim{position:sticky;bottom:0;margin:0 -.8rem -5rem;padding:.7rem .8rem .9rem;background:var(--f);border-top:1px solid var(--b)}#cv .fim button{width:100%;padding:.8rem}#cv .av{position:sticky;bottom:.8rem;margin:0 auto;width:fit-content;background:var(--t);color:var(--f);border-radius:8px;padding:.55rem 1rem;font-size:.85rem;font-weight:600}#cv .fim~.av{bottom:5.4rem}
+</style>`);
+  raiz = document.createElement("div"); raiz.id = "cv"; document.body.appendChild(raiz);
+  raiz.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (!b || b.disabled || b.matches("input,textarea")) return; const f = CLIQUES[b.dataset.a]; if (f) Promise.resolve(f(b.dataset.v, b.dataset.id, b)).catch(x => console.error("Conversa Viva:", x)); });
+  raiz.addEventListener("change", e => { const b = e.target.closest("[data-a]"); if (b && b.matches("input,textarea") && MUDOU[b.dataset.a]) MUDOU[b.dataset.a](b.type === "checkbox" ? b.checked : b.value, b.dataset.id || b.dataset.v, b); });
+  raiz.addEventListener("input", e => { const b = e.target; if (b.dataset.n) novaP[b.dataset.n] = b.value; if (b.dataset.o) raiz.querySelector(b.dataset.o).textContent = b.value; });
+  raiz.addEventListener("toggle", e => { const d = e.target; if (d.dataset?.d) d.open ? abertos.add(d.dataset.d) : abertos.delete(d.dataset.d); }, true);
+}
+let tAviso = 0;
+function avisar(t) { let a = raiz.querySelector(".av"); if (!a) { a = document.createElement("div"); a.className = "av"; raiz.querySelector("main").append(a); } a.textContent = t; clearTimeout(tAviso); tAviso = setTimeout(() => a.remove(), 2600); }
+const liga = (k, t, s = "", v = cfg(k)) => `<div class="li"><div>${t}${s ? `<br><small>${s}</small>` : ""}</div><label class="sw"><input type="checkbox" aria-label="${h(t)}" data-a="cfg" data-v="${k}" ${v ? "checked" : ""}><span></span></label></div>`;
+const opcoes = (o, a, atual) => `<div class="r">${Object.entries(o).map(([k, t]) => `<button data-a="${a}" data-v="${k}" class="${atual === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+const nomes = (o, a, atual) => opcoes(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[1].replace(/^(em|no|na|num|numa|à|de|está) /, "")])), a, atual);
+const naoSabe = f => { const x = (f.ns || []).map(id => S.gente.find(p => p.id === id)).filter(Boolean).map(nomeB); return x.length ? `<br><small>${h(eDe(x))} não ${x.length > 1 ? "sabem" : "sabe"}</small>` : ""; };
+const TELAS = {
+  pessoas() {
+    const c = S.gente.map(p => {
+      const st = [p.aqui === false ? "não está aqui" : p.h?.[1], p.af != null && `${nivelAfeto(p.af)} você`].filter(Boolean).join(" · ");
+      return `<div class="k"><div class="topo"><img src="${h(rosto(p))}" alt="" style="${p.aqui === false ? "opacity:.45;filter:grayscale(1)" : ""}"><div class="i"><b>${h(nomeB(p))}</b><br><small>${h(st || (p.id === "m" ? "personagem principal" : "participa da conversa"))}</small>${p.af != null ? `<div class="bar"><i style="width:${p.af}%"></i></div>` : ""}</div>${S.gente.length > 1 ? `<label class="sw"><input type="checkbox" aria-label="${h(nomeB(p))} está aqui" data-a="aqui" data-id="${p.id}" ${p.aqui === false ? "" : "checked"}><span></span></label>` : ""}</div>
+${p.semFicha ? `<p class="m" style="margin-top:.6rem">Ainda não sei quem é ${h(nomeB(p))}. Toque em <b>conhecer ${h(nomeB(p))}</b> acima da caixa de texto para puxar a personalidade do Perchance, ou escreva aqui embaixo.</p>` : ""}
+<details data-d="${p.id}" ${abertos.has(p.id) || p.semFicha ? "open" : ""}><summary>Editar</summary>${p.id === "m" ? `<p class="m" style="margin-top:.5rem">A ficha de ${h(nomeB(p))} você muda no próprio Perchance, no botão “edit character”.</p>` : `<label class="c">Quem é, como age e como fala<textarea data-a="desc" data-id="${p.id}">${h(p.desc || "")}</textarea></label>`}
+<label class="c">Vida própria: o que quer, do que tem medo e o que esconde<textarea data-a="vida" data-id="${p.id}" style="min-height:5rem" placeholder="Quer: …&#10;Teme: …&#10;Esconde: …">${h(vidaDe(p))}</textarea></label><div class="r"><button data-a="criarvida" data-id="${p.id}" ${trabalhando ? "disabled" : ""}>${trabalhando === "vida" + p.id ? "Escrevendo…" : "Criar com a IA"}</button></div>
+${S.gente.filter(q => q !== p && !q.semFicha).map(q => `<label class="c">O que sente por ${h(nomeB(q))}<input type="text" data-a="rel" data-id="${p.id}>${q.id}" value="${h(relDe(p, q))}" maxlength="100"></label>`).join("")}
+<label class="c">Quanto gosta de você: <span id="af${p.id}">${p.af ?? 50}</span><input type="range" min="0" max="100" value="${p.af ?? 50}" data-a="af" data-id="${p.id}" data-o="#af${p.id}"></label>
+<label class="c">Tom de voz (grave ↔ agudo)<input type="range" min="0.3" max="1.8" step="0.05" value="${p.tom ?? 1}" data-a="tom" data-id="${p.id}"></label>
+<div class="r"><button data-a="foto" data-id="${p.id}">Trocar foto</button><button data-a="ouvir" data-id="${p.id}">Ouvir a voz</button>${p.id === "m" ? "" : `<button class="x" data-a="tirar" data-id="${p.id}">Tirar da conversa</button>`}</div></details></div>`;
+    }).join("");
+    const ja = new Set(S.gente.map(p => semAcento(nomeDe(p)))), cat = catalogo().filter(x => !ja.has(semAcento(x.nome)));
+    return `${c}${cat.length ? `<div class="k"><h3>Chamar alguém da sua lista</h3><small>Um toque e a pessoa chega na conversa, já com a personalidade dela.</small><div class="r">${cat.map(x => `<button data-a="chamar" data-v="${h(x.nome)}"><img src="${h(x.foto || letra(x.nome, corDe({ id: "x", nome: x.nome })))}" alt="">${h(bonito(x.nome))}</button>`).join("")}</div></div>` : ""}
+<div class="k"><h3>Criar alguém na hora</h3><small>Serve para um garçom, a mãe de alguém, um vizinho…</small><label class="c">Nome<input type="text" data-n="nome" value="${h(novaP.nome)}" maxlength="30"></label><label class="c">Como é essa pessoa?<textarea data-n="desc" placeholder="Ex.: garçom do bar, 50 anos, mal-humorado mas engraçado, corintiano">${h(novaP.desc)}</textarea></label><div class="r"><button data-a="completar" ${trabalhando ? "disabled" : ""}>${trabalhando === "ficha" ? "Escrevendo…" : "Completar com a IA"}</button><button class="ok" data-a="criar">Colocar na conversa</button></div></div>`;
+  },
+  cena() {
+    const { modo, quem, fala, ...c } = rasc; const url = rasc.modo === "cel" ? svgUrl(papelDeParede()) : svgUrl(cenario(LUGARES[c.lugar] ? c.lugar : "", c.hora || horaReal(), c.clima || "", true));
+    return `<div class="k"><img class="pre" src="${url}" alt="Prévia do cenário"><p style="margin:.6rem 0 0">${h(bonito(resumoCena(c)) || "Escolha onde vocês estão")}</p></div>
+${(PD.turmas || []).length ? `<div class="k"><h3>Turmas salvas</h3><div class="r">${PD.turmas.map((t, i) => `<button data-a="usarturma" data-v="${i}">${h(t.n)}</button>`).join("")}</div><details data-d="turmas" ${abertos.has("turmas") ? "open" : ""}><summary>Apagar uma turma</summary><div class="r">${PD.turmas.map((t, i) => `<button class="x" data-a="apagarturma" data-v="${i}">${h(t.n)}</button>`).join("")}</div></details></div>` : ""}
+<div class="k"><h3>Quem está aqui</h3><small>Toque para pôr ou tirar.</small><div class="r">${genteDaCena().map(x => `<button data-a="rquem" data-v="${h(x.k)}" class="${quem.includes(x.k) ? "on" : ""}"><img src="${h(x.foto)}" alt="">${h(bonito(x.nome))}</button>`).join("")}</div><details data-d="salvar" ${abertos.has("salvar") ? "open" : ""}><summary>Salvar esta turma para usar de novo</summary><label class="c" style="margin-top:.4rem">Nome da turma<input type="text" id="turma" maxlength="30" placeholder="Ex.: pessoal do trabalho"></label><div class="r"><button data-a="salvarturma">Salvar turma</button></div></details></div>
+<div class="k"><h3>Lugar</h3>${nomes(LUGARES, "rlugar", rasc.lugar)}<label class="c">Outro lugar<input type="text" data-a="rtexto" value="${h(LUGARES[rasc.lugar] ? "" : rasc.lugar || "")}" placeholder="Ex.: na casa da avó da Ana"></label></div>
+<div class="k"><h3>O que está acontecendo</h3><textarea data-a="rextra" style="min-height:4.5rem" placeholder="Ex.: é aniversário do João e ninguém lembrou">${h(rasc.extra || "")}</textarea><div class="li" style="margin-top:.5rem"><div>Alguém já começa falando</div><label class="sw"><input type="checkbox" aria-label="Alguém já começa falando" data-a="rfala" ${fala ? "checked" : ""}><span></span></label></div></div>
+<div class="k"><h3>Hora</h3>${nomes(HORAS, "rhora", rasc.hora)}</div><div class="k"><h3>Tempo</h3>${nomes(CLIMAS, "rclima", rasc.clima)}</div>
+<div class="k"><h3>Como vocês estão conversando</h3>${opcoes({ vivo: "Pessoalmente", cel: "Por celular" }, "rmodo", rasc.modo)}</div>
+<div class="r" style="margin:0"><button data-a="limparcena">Tirar cenário</button></div>
+<div class="fim"><button class="ok" data-a="aplicar">Começar a cena</button></div>`;
+  },
+  memoria() {
+    const l = outras();
+    return `<div class="k"><h3>A mesma história em outras conversas</h3><small>Ligue em cada conversa que faz parte da mesma história: o que acontece numa vale nas outras, e quem não estava continua sem saber. Funciona entre as conversas em que ${h(bonito(nomePrincipal()))} é personagem principal.</small>${liga("hist", "Esta conversa faz parte", "", !!S.hist)}${S.hist ? `${l.map(x => `<details data-d="h${h(x.k)}" ${abertos.has("h" + x.k) ? "open" : ""} style="border-top:1px solid var(--b)"><summary>${h(bonito(x.n))}</summary><p class="m" style="white-space:pre-line">${h(x.m || x.u || "Ainda sem anotações.")}</p><div class="r" style="margin:0 0 .6rem"><button class="x" data-a="esquecerconversa" data-v="${h(x.k)}">Esquecer esta conversa</button></div></details>`).join("") || `<p class="m" style="margin-top:.6rem">Nenhuma outra conversa ligada ainda. Abra a outra, venha neste mesmo lugar e ligue também.</p>`}<label class="c">O que as outras vão saber desta aqui<textarea data-a="hm" style="min-height:6rem" placeholder="Ainda sem anotações.">${h(S.hm || "")}</textarea></label><div class="r"><button data-a="anotar" ${trabalhando ? "disabled" : ""}>${trabalhando === "hist" ? "Anotando…" : "Anotar agora"}</button></div>` : ""}</div>
+<div class="k"><h3>O que já aconteceu</h3><small>Resumo que as pessoas usam para não esquecer a história. Ele se atualiza sozinho nas conversas em grupo.</small><textarea data-a="memoria" style="min-height:11rem;margin-top:.6rem" placeholder="Ainda não há resumo.">${h(S.memoria)}</textarea><div class="r"><button data-a="resumir" ${trabalhando ? "disabled" : ""}>${trabalhando === "memoria" ? "Resumindo…" : "Atualizar agora"}</button></div></div>
+<div class="k"><h3>Para nunca esquecer</h3><small>Fatos fixos. A conversa também guarda alguns sozinha.</small><div style="margin-top:.4rem">${S.fatos.map((f, i) => `<div class="li"><div>${h(f.t)}${naoSabe(f)}</div><button class="x" data-a="esquecer" data-v="${i}">apagar</button></div>`).join("") || `<p class="m">Nada guardado ainda.</p>`}</div><label class="c">Guardar um fato<input type="text" id="fato" placeholder="Ex.: Ana tem medo de altura" maxlength="160"></label><div class="r"><button class="ok" data-a="guardar">Guardar</button></div></div>
+<div class="k"><h3>Ainda vai dar assunto</h3><small>Coisas que ficaram em aberto. De vez em quando uma delas volta, com alguma consequência.</small><div style="margin-top:.4rem">${S.fios.map((f, i) => `<div class="li"><div>${h(f.t)}</div><button class="x" data-a="soltarfio" data-v="${i}">apagar</button></div>`).join("") || `<p class="m">Nada em aberto agora.</p>`}</div><label class="c">Deixar algo em aberto<input type="text" id="fio" placeholder="Ex.: alguém riscou o carro do João e ninguém contou" maxlength="150"></label><div class="r"><button class="ok" data-a="guardarfio">Guardar</button></div></div>`;
+  },
+  ajustes() {
+    return `<div class="k"><h3>Quem responde em grupo</h3>${opcoes({ auto: "Quem fizer sentido", manual: "Só quem eu tocar", perchance: "Jeito original" }, "quem", cfg("quem"))}<p class="m" style="margin-top:.6rem">${{ auto: "Você fala e uma ou mais pessoas respondem sozinhas. Se citar um nome, essa pessoa responde primeiro.", manual: "Depois da sua mensagem ninguém fala até você tocar em alguém.", perchance: "A personagem principal responde sempre; as outras, só pelos botões." }[cfg("quem")]}</p><label class="c">Até quantas falas por vez: <span id="nf">${cfg("falas")}</span><input type="range" min="1" max="4" value="${cfg("falas")}" data-a="falas" data-o="#nf"></label></div>
+<div class="k"><h3>Aparência</h3>${opcoes(Object.fromEntries(Object.entries(TEMAS).map(([k, v]) => [k, v.nome])), "tema", cfg("tema"))}<div style="margin-top:.6rem">${liga("fundo", "Cenário desenhado no fundo")}${liga("anima", "Cenário com movimento", "Desligue se o celular esquentar ou ficar lento.")}${liga("hora", "Mostrar a hora nas mensagens")}</div></div>
+<div class="k"><h3>Vida própria</h3>${liga("humor", "Humor, afeto e relações", "O que acontece muda como cada pessoa se sente com você e com os outros.")}${liga("volta", "O que ficou em aberto volta depois", "Promessa, briga ou mentira pode ter consequência mais tarde.")}${liga("sug", "Ideias do que dizer")}${liga("reac", "Reações com emoji")}${liga("cenaAuto", "Cenário acompanha a história", "Se vocês forem para o bar, o fundo muda sozinho.")}${liga("presenca", "Quem se despede vai embora", "Dá para chamar de volta com um toque.")}${liga("silencio", "Puxar assunto no silêncio", "Se ninguém falar por um minuto e meio, alguém fala.")}${liga("limpeza", "Corrigir falas estranhas", "Tira frases de robô e falas de uma pessoa no lugar de outra.")}</div>
+<div class="k"><h3>Som</h3>${liga("voz", "Ler as falas em voz alta", "Usa a voz do seu aparelho. Depois de recarregar a página, abra este painel e toque aqui de novo.")}${liga("som", "Som ambiente", "Chuva, mar, vento, gente conversando… feito no aparelho, sem baixar nada.")}<label class="c">Volume do ambiente<input type="range" min="0" max="1" step="0.05" value="${S.cfg.vol ?? .35}" data-a="vol"></label></div>
+<div class="k"><h3>Economizar internet</h3><p class="m">Humor e ideias usam uma consulta extra à IA depois de cada resposta (alguns KB). Desligar deixa tudo mais rápido também.</p><div class="r"><button data-a="economia">Desligar extras</button><button data-a="padrao">Voltar ao padrão</button></div></div>
+<div class="k"><h3>Atualização</h3><p class="m" style="margin:0">Versão ${VERSAO}. ${window.cvNova > VERSAO ? "Uma versão nova já foi baixada: recarregue a página para usar." : "O código procura versão nova sozinho quando você abre a conversa."}</p></div>`;
+  },
+  ajuda: () => `<div class="k"><h3>O básico</h3><p>Escreva e toque num nome <b>acima da caixa de texto</b>: a mensagem vai e só aquela pessoa responde. Enviando normal, responde quem fizer sentido. Em <b>todos</b>, cada um fala uma vez.</p><p>Os <b>rostos embaixo da última mensagem</b> fazem a pessoa falar sem você escrever nada. Rosto apagado é de quem não está ali: toque para chamar.</p></div>
+<div class="k"><h3>Quem não estava não sabe</h3><p>Se alguém sai e volta, não sabe o que rolou nesse meio-tempo. Vale também para quem chega no meio da conversa. Quando a pessoa volta, aparece o botão <b>contar o que rolou</b>.</p></div>
+<div class="k"><h3>Montar a cena</h3><p>Na aba Cena você escolhe de uma vez quem está ali, onde, quando e o que está acontecendo. A turma pode ser salva e usada de novo em outra conversa da mesma pessoa.</p></div>
+<div class="k"><h3>Apagar desfaz</h3><p>Quando você apaga ou refaz uma fala, o que ela causou também volta atrás: raiva, carinho, lembranças, mudança de lugar, alguém que foi embora.</p></div>
+<div class="k"><h3>A mesma história em várias conversas</h3><p>Na aba Memória, ligue <b>Esta conversa faz parte</b> em cada conversa da mesma história. O que acontece numa vale nas outras, e quem não estava continua sem saber.</p></div>
+<div class="k"><h3>Vida própria</h3><p>Se quiser, na aba Pessoas, em <b>Editar</b>, dá para escrever o que cada um quer, teme e esconde. Fica vazio até você preencher. Ali também dá para mudar o que um sente pelo outro.</p></div>
+<div class="k"><h3>Em “mais”, na conversa</h3><p>Deixar conversarem entre si, cochichar com alguém, puxar assunto, fazer acontecer algo, mudar de lugar, passar o tempo, refazer ou mudar a última fala.</p></div>
+<div class="k"><h3>Dirigir a cena</h3><p>Termine a mensagem com uma orientação entre colchetes. Ninguém ouve, mas quem falar vai seguir. Ex.: <b>oi, sumida [ela está fingindo que não me viu]</b>. Também dá para mandar só os colchetes e tocar num nome.</p></div>
+<div class="k"><h3>Comandos</h3><p class="m">/cena praia, /evento, /conversem, /lembrar a Ana odeia coentro, /sai Ana, /chega Ana, /resumo, /painel</p></div>`,
+};
+function pintar() {
+  if (!raiz) return; const y = raiz.scrollTop;
+  raiz.innerHTML = `<header><div class="l"><button data-a="fechar">Voltar à conversa</button></div><nav>${Object.entries(ABAS).map(([k, v]) => `<button data-a="aba" data-v="${k}" class="${k === aba ? "on" : ""}">${v}</button>`).join("")}</nav></header><main>${TELAS[aba]()}</main>`;
+  raiz.scrollTop = y;
+}
+const pessoa = id => S.gente.find(p => p.id === id);
+const guardar = () => { salvar(); pintar(); };
+function miniatura(url, lado = 96) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"), s = Math.min(i.width, i.height); c.width = c.height = lado; c.getContext("2d").drawImage(i, (i.width - s) / 2, Math.max(0, (i.height - s) / 4), s, s, 0, 0, lado, lado); let u = c.toDataURL("image/webp", .75); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", .75); ok(u); }; i.onerror = no; i.src = url; }); }
+const separarVida = p => { const d = (p.id !== "m" && p.desc) || "", k = d.search(RE_VIDA); if (k >= 0) { p.vida = d.slice(k).trim().replace(/^vida pr[oó]pria\s*:\s*/i, ""); p.desc = d.slice(0, k).trim(); } return p; };
+async function entrar(p) { S.gente.push(separarVida(p)); noRasc("c:" + p.nome); noRasc(p.id, true); S.aus.push({ p: p.id, de: null, ate: ultimoId() }); pintar(); botoes(); await narrar(`${nomeB(p)} chegou.`, false, { t: "chegou", p: p.id }); salvar(); }
+/* montar a cena de uma vez: quem está, onde, quando e o que está acontecendo */
+const noRasc = (id, sim) => { if (rasc?.quem) rasc.quem = sim ? [...new Set([...rasc.quem, id])] : rasc.quem.filter(k => k !== id); }; // acompanha quem entra e sai com o painel aberto
+const novoRasc = () => ({ ...copia(S.cena), modo: cfg("modo"), quem: S.gente.filter(p => p.aqui !== false).map(p => p.id), fala: motor() ? cfg("quem") === "auto" : true });
+// todo mundo que pode entrar na cena: quem já participa, a lista do personagem e quem foi salvo numa turma
+function genteDaCena(extras = rasc?.novos || []) {
+  const ja = new Set(), l = [], por = (k, nome, foto) => { const n = semAcento(nome); if (!n || ja.has(n) || n === semAcento(nomeEu())) return; ja.add(n); l.push({ k, nome, foto: foto || letra(nome, corDe({ id: "x", nome })) }); };
+  for (const p of S.gente) por(p.id, nomeDe(p), rosto(p));
+  for (const x of catalogo()) por("c:" + x.nome, x.nome, x.foto);
+  for (const x of extras) if (x.desc) por("t:" + x.nome, x.nome, x.foto);
+  return l;
+}
+async function comecarCena() {
+  const { modo, quem, fala, novos = [], ...c } = rasc; if (!quem.length) return avisar("Escolha pelo menos uma pessoa");
+  const ev = [], antes = { de: copia(S.cena), modo: cfg("modo") }, trocou = modo !== cfg("modo"), conversou = oc.thread.messages.some(m => m.author === "user"); let mudouGente = !conversou;
+  S.cfg.modo = modo; S.cena = {}; mudarCena(c); ev.push({ t: "cena", ...antes, para: copia(S.cena) });
+  for (const p of S.gente) {
+    const fica = quem.includes(p.id); if (fica === (p.aqui !== false)) continue; mudouGente = true;
+    if (fica) voltou(p); else sumiu(p);
+    ev.push({ t: fica ? "chegou" : "saiu", p: p.id });
+  }
+  for (const k of quem) {
+    const x = k.startsWith("c:") ? catalogo().find(y => y.nome === k.slice(2)) : k.startsWith("t:") ? novos.find(y => y.nome === k.slice(2)) : null; if (!x) continue;
+    const p = separarVida(novaPessoa({ nome: x.nome, desc: x.desc || "", lemb: x.lemb || "", foto: x.foto || "", vida: x.vida || "", semFoto: !x.foto }));
+    S.gente.push(p); if (oc.thread.messages.length) S.aus.push({ p: p.id, de: null, ate: ultimoId() });
+    ev.push({ t: "chegou", p: p.id }); mudouGente = true;
+  }
+  fecharPainel(); botoes(); S.sug = null;
+  const onde = resumoCena({ ...S.cena, extra: "" }), g = presentes().map(nomeB);
+  const texto = [trocou ? (modo === "cel" ? "Agora a conversa é por mensagens de celular." : "Agora vocês estão conversando pessoalmente.") : "", onde ? `${bonito(onde)}.` : "", mudouGente ? (modo === "cel" ? `Na conversa: ${eDe(g)}.` : `${g.length > 1 ? "Estão" : "Está"} aqui ${eDe(g)}.`) : "", c.extra ? `${bonito(c.extra).replace(/[.\s]+$/, "")}.` : ""].filter(Boolean).join(" ");
+  await narrar(texto || "A cena mudou.", fala && !motor(), { t: "varios", l: ev }); await salvar();
+  if (fala && motor()) return rodada({ n: Math.min(2, presentes().length), instr: "A cena acabou de começar, do jeito que está na última narração. Alguém puxa a conversa a partir disso, de um jeito natural, sem explicar a cena." });
+}
+const CLIQUES = {
+  fechar: fecharPainel, aba: v => { aba = v; pintar(); raiz.scrollTop = 0; },
+  chamar: v => { const x = catalogo().find(c => c.nome === v); if (x) { entrar(novaPessoa({ nome: x.nome, desc: x.desc || "", lemb: x.lemb || "", foto: x.foto || "", vida: x.vida || "", semFoto: !x.foto })); avisar(`${bonito(x.nome)} chegou`); } },
+  criar: () => { const n = novaP.nome.trim(); if (!n) return avisar("Falta o nome"); if (S.gente.some(p => semAcento(nomeDe(p)) === semAcento(n)) || semAcento(n) === semAcento(nomeEu())) return avisar("Já tem alguém com esse nome"); entrar(novaPessoa({ nome: n, desc: novaP.desc.trim(), semFoto: true })); novaP = { nome: "", desc: "" }; pintar(); avisar(`${bonito(n)} chegou`); },
+  async completar() {
+    if (!novaP.nome.trim() && !novaP.desc.trim()) return avisar("Escreva um nome ou uma ideia");
+    trabalhando = "ficha"; pintar();
+    try { const r = await ia(`Escreva a ficha de uma pessoa fictícia adulta para uma conversa realista do dia a dia no Brasil.\nNome: ${novaP.nome || "(invente um nome comum)"}\nIdeia: ${novaP.desc || "(livre)"}\n${resumoCena(S.cena) ? `Onde ela aparece: ${resumoCena(S.cena)}\n` : ""}\nUse este formato, em português, com frases curtas:\nNome:\nQuem é:\nPersonalidade (com um defeito):\nAssuntos de que gosta:\nJeito de falar:\nVida própria:\nQuer:\nTeme:\nEsconde:\nComo fala (dois exemplos curtos entre “ ”):`, "Nome:"); const n = (r.match(/^Nome:\s*(.+)$/m) || [])[1]; if (!novaP.nome.trim() && n) novaP.nome = n.split(/[\s,]/)[0]; const d = r.replace(/^Nome:.*\n?/m, "").trim(); if (d) novaP.desc = d.slice(0, 1800); } catch (e) { avisar("Não deu certo, tente de novo"); }
+    trabalhando = ""; pintar();
+  },
+  tirar: (v, id, b) => { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Tocar de novo para tirar"; return; } const p = pessoa(id); S.gente = S.gente.filter(x => x.id !== id); noRasc(id); if (p?.real) S.fora = [...(S.fora || []), p.real]; guardar(); botoes(); },
+  foto: (v, id) => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.onchange = () => { const r = new FileReader(); r.onload = () => miniatura(r.result).then(u => { const p = pessoa(id); p.foto = u; delete p.semFoto; guardar(); }).catch(() => avisar("Não consegui abrir essa imagem")); if (i.files[0]) r.readAsDataURL(i.files[0]); }; i.click(); },
+  ouvir: (v, id) => { const a = S.cfg.voz; S.cfg.voz = true; falarVoz(`Oi, eu sou ${nomeB(pessoa(id))}. Tudo bem com você?`, pessoa(id)); S.cfg.voz = a; },
+  rquem: v => { rasc.quem = rasc.quem.includes(v) ? rasc.quem.filter(x => x !== v) : [...rasc.quem, v]; pintar(); },
+  salvarturma: () => {
+    const n = raiz.querySelector("#turma").value.trim(); if (!n) return avisar("Dê um nome para a turma"); if (!rasc.quem.length) return avisar("Escolha quem faz parte");
+    const doCat = new Set(catalogo().map(x => semAcento(x.nome))), gente = genteDaCena().filter(x => rasc.quem.includes(x.k)).map(x => {
+      const p = S.gente.find(p => p.id === x.k); if (!p || p.id === "m" || doCat.has(semAcento(x.nome))) return { nome: x.nome };
+      return { nome: x.nome, desc: p.desc || "", vida: p.vida || "", lemb: p.lemb || "", foto: (p.foto || "").length < 9000 ? p.foto || "" : "" };
+    }), { modo, quem, fala, novos, ...c } = rasc;
+    noPersonagem(d => { d.turmas = [...(d.turmas || []).filter(t => semAcento(t.n) !== semAcento(n)), { n, g: gente, c: copia(c), modo }].slice(-12); }); abertos.delete("salvar"); pintar(); avisar("Turma salva");
+  },
+  usarturma: v => {
+    const t = PD.turmas?.[v]; if (!t) return; const achou = genteDaCena(t.g);
+    rasc = { ...copia(t.c), modo: t.modo || cfg("modo"), fala: rasc.fala, quem: t.g.map(g => achou.find(x => semAcento(x.nome) === semAcento(g.nome))?.k).filter(Boolean), novos: t.g }; pintar(); avisar(bonito(t.n));
+  },
+  apagarturma: v => { const n = PD.turmas?.[v]?.n; noPersonagem(d => { d.turmas = (d.turmas || []).filter(t => t.n !== n); }); pintar(); },
+  rmodo: v => { rasc.modo = v; pintar(); }, rlugar: v => { rasc.lugar = rasc.lugar === v ? "" : v; pintar(); }, rhora: v => { rasc.hora = rasc.hora === v ? "" : v; pintar(); }, rclima: v => { rasc.clima = rasc.clima === v ? "" : v; pintar(); },
+  aplicar: () => comecarCena(),
+  limparcena: () => { S.cena = {}; rasc = { ...novoRasc(), quem: rasc.quem }; mudarCena({}, true); guardar(); avisar("Cenário tirado"); },
+  async anotar() { trabalhando = "hist"; pintar(); await manterHistoria(true); trabalhando = ""; pintar(); avisar("Anotado"); },
+  esquecerconversa: v => { noPersonagem(d => { d.cvh = { ...d.cvh }; delete d.cvh[v]; }); pintar(); avisar("Esquecida"); },
+  async resumir() { trabalhando = "memoria"; pintar(); const r = await manterMemoria(turno, true); trabalhando = ""; pintar(); avisar(r === "ok" ? "Resumo atualizado" : r === "vazio" ? "Já está em dia" : "Não deu certo, tente de novo"); },
+  esquecer: v => { S.fatos.splice(+v, 1); guardar(); }, guardar: () => { if (guardarFato(raiz.querySelector("#fato").value)) guardar(); },
+  soltarfio: v => { S.fios.splice(+v, 1); guardar(); }, guardarfio: () => { const t = raiz.querySelector("#fio").value.trim(); if (t) { novoFio(t); guardar(); } },
+  async criarvida(v, id) {
+    const p = pessoa(id), n = nomeB(p); trabalhando = "vida" + id; pintar();
+    try {
+      const r = await ia(`Leia a ficha e dê vida própria a esta pessoa, para ela não ficar só reagindo aos outros.\n\n# ${n}\n${fichaDe(p).slice(0, 2400)}\n\n# REGRAS\n- Coisas comuns e concretas do dia a dia (trabalho, dinheiro, família, orgulho, um plano, uma vergonha), coerentes com a ficha. Nada de crime, doença grave ou tragédia.\n${limites()}\n\n# TAREFA\nEscreva só estas linhas, em português, uma frase curta em cada:\nQuer: <algo que está tentando conseguir>\nTeme: <do que tem medo ou vergonha>\nEsconde: <algo que não conta para ninguém>\nComo fala: <três exemplos curtos de frases típicas, entre “ ” e separados por />`, "Quer:");
+      const t = r.split("\n").map(x => x.replace(/^[-*\s]+/, "").trim()).filter(x => /^(quer|teme|esconde|como fala)\s*:/i.test(x)).join("\n").slice(0, 900);
+      if (t && !intimo(t)) { p.vida = t; salvar(); avisar("Pronto. Você pode editar."); } else avisar("Não deu certo, tente de novo");
+    } catch (e) { avisar("Não deu certo, tente de novo"); }
+    trabalhando = ""; pintar();
+  },
+  quem: v => { S.cfg.quem = v; guardar(); botoes(); }, tema: v => { S.cfg.tema = v; guardar(); },
+  economia: () => { S.cfg.humor = S.cfg.sug = false; guardar(); avisar("Extras desligados"); }, padrao: () => { S.cfg = { modo: S.cfg.modo }; pararSom(); mudarCena({}, true); guardar(); botoes(); avisar("Tudo no padrão"); },
+};
+const MUDOU = {
+  aqui: (v, id) => { presenca(pessoa(id), v); pintar(); }, desc: (v, id) => { const p = pessoa(id); p.desc = v.trim(); if (RE_VIDA.test(p.desc)) { separarVida(p); pintar(); } if (p.desc) p.semFicha = false; salvar(); botoes(); avisar("Ficha guardada"); },
+  vida: (v, id) => { pessoa(id).vida = v.trim(); salvar(); avisar("Guardado"); }, rel: (v, id) => { S.rel[id] = v.trim(); salvar(); avisar("Guardado"); },
+  af: (v, id) => { pessoa(id).af = +v; guardar(); }, tom: (v, id) => { pessoa(id).tom = +v; salvar(); CLIQUES.ouvir(0, id); },
+  rfala: v => { rasc.fala = v; }, hm: v => { S.hm = v.trim().slice(0, 1500); S.hp = { m: S.hm, k: S.hk || null }; publicar(true); salvar(); avisar("Guardado"); },
+  rtexto: v => { rasc.lugar = v.trim(); pintar(); }, rextra: v => { rasc.extra = v.trim(); }, memoria: v => { S.memoria = v.trim(); salvar(); avisar("Memória guardada"); },
+  falas: v => { S.cfg.falas = +v; salvar(); }, vol: v => { S.cfg.vol = +v; salvar(); if (tocando) tocando.g.gain.value = +v; },
+  cfg: (v, k) => {
+    if (k === "hist") { const f = dividirHistoria(v); trabalhando = f ? "hist" : ""; pintar(); salvar(); return f?.then(() => { trabalhando = ""; pintar(); }); }
+    S.cfg[k] = v; if (k === "som") tocarSom(); if (k === "voz") v ? CLIQUES.ouvir(0, "m") : window.speechSynthesis?.cancel(); if (k === "fundo" || k === "anima") mudarCena({}, true); salvar();
+  },
+};
+
+/* ================= início ================= */
+(async () => {
+  await espera(250);
+  const estava = S.pa; delete S.pa; if (estava) oc.window.hide();
+  let mudou = sincronizar() || chegouGente || eraCopia || antigo.v !== VERSAO; iniciou = true;
+  if (!PD.cvid) noPersonagem(() => {}); // código para as conversas deste personagem se reconhecerem
+  if (S.hist) { if (trazerSentimentos()) mudou = true; const m = PD.cvh?.[S.tid]; if (!m || m.q < (S.hq || 0)) publicar(true); }
+  botoes();
+  const eu = S.gente.find(p => p.id === "m"), f = fotoPrincipal();
+  if (eu && f.startsWith("data:") && eu.origem !== f.length) { try { eu.foto = await miniatura(f); eu.origem = f.length; mudou = true; } catch (e) { /* fica a letra */ } }
+  if (mudou) salvar();
+  // percebe quando alguém é adicionado pelo Perchance e cuida do "silêncio"
+  let vistos = JSON.stringify(oc.thread.shortcutButtons || []);
+  setInterval(() => {
+    if (emEvento || S.falando) return;
+    const b = JSON.stringify(oc.thread.shortcutButtons || []);
+    if (b !== vistos) { if (sincronizar()) salvar(); botoes(); vistos = JSON.stringify(oc.thread.shortcutButtons || []); }
+    if (cfg("silencio") && !quebrouSilencio && document.visibilityState === "visible" && Date.now() - ultimaAtividade > 90000 && oc.thread.messages.length > 2) { quebrouSilencio = true; rodada({ n: 1, instr: `Faz um tempinho que ninguém fala nada e ${nomeEu()} está quieto(a). Alguém quebra o silêncio puxando um assunto ou comentando algo do momento.` }); }
+  }, 1500);
+})();
