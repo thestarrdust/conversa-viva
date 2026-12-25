@@ -118,11 +118,11 @@ const fichaEu = () => trocar(oc.thread.userCharacter.roleInstruction || oc.chara
 // Dados guardados no personagem (valem para todas as conversas dele). Mais de uma conversa pode gravar ao mesmo tempo,
 // então as cópias são juntadas: em cada item vale a anotação mais nova (w = quando foi anotada).
 let PD = copia(oc.character.customData) || {}, sujo = false;
-const noPersonagem = f => { PD.cvid ||= novoId(); f(PD); sujo = true; return salvar(); };
+const noPersonagem = f => { f(PD); sujo = true; return salvar(); };
 function receberPD(novo) {
-  const meu = PD, cvt = { ...novo.cvt }; let atrasada = !novo.cvid && !!meu.cvid; // a cópia que chegou não tem algo que esta conversa anotou?
+  const meu = PD, cvt = { ...novo.cvt }; let atrasada = false; // a cópia que chegou não tem algo que esta conversa anotou?
   for (const [k, v] of Object.entries(meu.cvt || {})) if (!cvt[k] || (v.w || 0) > (cvt[k].w || 0)) { cvt[k] = v; atrasada = true; }
-  PD = { ...novo, cvid: novo.cvid || meu.cvid, cvt: Object.fromEntries(Object.entries(cvt).sort((a, b) => (b[1].w || 0) - (a[1].w || 0)).slice(0, 60)) };
+  PD = { ...novo, cvt: Object.fromEntries(Object.entries(cvt).sort((a, b) => (b[1].w || 0) - (a[1].w || 0)).slice(0, 60)) };
   if ((meu.tw || 0) > (novo.tw || 0)) { PD.turmas = meu.turmas; PD.tw = meu.tw; atrasada = true; }
   if ((meu.cv?.v || 0) > (novo.cv?.v || 0)) { PD.cv = meu.cv; atrasada = true; }
   if (atrasada) { sujo = true; salvar(); }
@@ -130,10 +130,10 @@ function receberPD(novo) {
 }
 // Conversas do mesmo personagem abertas na mesma página se avisam quando uma grava (o Perchance só manda a cópia nova junto com uma mensagem).
 // O aviso vai sem conteúdo nenhum; os dados só vão para quem responde com o código certo.
-const souEu = () => PD.cvid ? PD.cvid + "|" + semAcento(oc.character.name) : null;
+const souEu = () => { let h = 5381; for (const c of semAcento(oc.character.name) + "|" + (oc.character.roleInstruction || "")) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return "p" + h.toString(36); };
 function avisarOutras() { try { for (let i = 0; i < parent.length; i++) if (parent[i] !== window) parent[i].postMessage({ cvMudou: souEu() }, "*"); } catch (e) { /* sem acesso às outras */ } }
 function deOutra(d, quem) {
-  const eu = souEu(); if (!eu || !quem || quem === window) return;
+  const eu = souEu(); if (!quem || quem === window) return;
   if (d.cvMudou === eu) quem.postMessage({ cvPede: eu }, "*");
   else if (d.cvPede === eu) quem.postMessage({ cvToma: eu, PD: copia(PD) }, "*");
   else if (d.cvToma === eu && d.PD) receberPD(d.PD);

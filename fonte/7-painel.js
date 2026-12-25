@@ -209,7 +209,6 @@ const MUDOU = {
   await espera(250);
   const estava = S.pa; delete S.pa; if (estava) oc.window.hide();
   let mudou = sincronizar() || chegouGente || eraCopia || antigo.v !== VERSAO; iniciou = true;
-  if (!PD.cvid) noPersonagem(() => {}); // código para as conversas deste personagem se reconhecerem
   if (PD.cvt?.[S.tid]) S.hist = !!PD.cvt[S.tid].on; // pode ter sido marcada ou desmarcada de outra conversa
   if (S.hist) { if (trazerSentimentos()) mudou = true; const m = PD.cvt?.[S.tid]; if (!m?.af || m.q < (S.hq || 0)) publicar(); }
   registrar();
