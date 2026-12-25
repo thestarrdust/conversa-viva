@@ -9,6 +9,7 @@ const TEMAS = {
 };
 const tema = () => TEMAS[cfg("tema")] || TEMAS.whats;
 const segredo = () => S.seg && motor() ? S.gente.find(p => p.id === S.seg && p.aqui !== false) : null; // com quem você está cochichando
+const mandado = () => S.mando ? S.gente.find(p => p.id === S.mando && p.aqui !== false && !p.semFicha) || null : null; // a próxima mensagem é o que esta pessoa vai falar
 const ultimaVista = quem => { const l = oc.thread.messages; for (let i = l.length - 1; i >= 0; i--) if (!(l[i].hiddenFrom || []).includes(quem)) return l[i]; return null; };
 const PONTOS = `<span class="tiblock" style="display:inline-flex;height:auto"><span class="ticontainer" style="display:inline-flex;gap:3px"><span class="tidot" style="width:6px;height:6px;border-radius:50%"></span><span class="tidot" style="width:6px;height:6px;border-radius:50%"></span><span class="tidot" style="width:6px;height:6px;border-radius:50%"></span></span></span>`;
 const LINHA = "display:flex;align-items:flex-start;gap:.35rem;overflow-x:auto;scrollbar-width:none;";
@@ -52,6 +53,8 @@ function rodape() {
   else if (S.erro) g.push(`<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem"><span>A resposta não veio.</span>${botao("cv('tentar')", "tentar de novo")}</div>`);
   const seg = segredo();
   if (seg) g.push(aviso(cel ? `No privado com <b>${esc(nomeB(seg))}</b>. O grupo não vê.` : `Cochichando com <b>${esc(nomeB(seg))}</b>. Ninguém mais ouve.`, "cochichar"));
+  const man = mandado();
+  if (man) g.push(aviso(`Escreva na caixa o que <b>${esc(nomeB(man))}</b> vai falar e envie. Entre aspas, sai igualzinho.`, "mandar"));
   if (S.cit) g.push(aviso(`Sua próxima mensagem responde a <b>${esc(S.cit.n)}</b>: “${esc(S.cit.t.slice(0, 60))}${S.cit.t.length > 60 ? "…" : ""}”`, "citar"));
   if (S.dif?.length) g.push(`<div style="font-size:.76rem;opacity:.7;margin-bottom:.45rem">${S.dif.map(x => esc(x) + ".").join(" ")}</div>`);
   if (meu && ult?.author === "user" && cfg("quem") === "manual") g.push(`<div style="font-size:.78rem;opacity:.7;margin-bottom:.35rem">Quem responde?</div>`);
@@ -62,6 +65,11 @@ function rodape() {
   const per = S.perdeu && meu && S.gente.find(p => p.id === S.perdeu && p.aqui !== false);
   const desde = per ? S.aus.findLast(a => a.p === per.id)?.ate ?? 0 : 0; // o convite some depois de três mensagens suas
   if (per && presentes().length > 1 && oc.thread.messages.filter(m => m.author === "user" && m.id > desde).length < 3) g.push(`<div style="margin-top:.5rem">${botao("cv('contar')", `contar a ${esc(nomeB(per))} o que rolou`)}</div>`);
+  if (!man) { // escolher o que alguém vai falar
+    const quem = grupo ? (motor() ? presentes().filter(p => !p.semFicha) : []) : [S.gente[0]], quer = p => `cv('mandar','${p.id}')`;
+    if (quem.length === 1) g.push(`<div style="margin-top:.55rem">${botao(quer(quem[0]), `escolher o que ${esc(nomeB(quem[0]))} vai falar`)}</div>`);
+    else if (quem.length) g.push(`<details style="margin-top:.55rem"><summary style="display:inline-block;list-style:none;cursor:pointer;user-select:none;background:${t.ficha};border-radius:8px;padding:.45rem .7rem;font:500 .82rem/1.2 sans-serif">escolher o que alguém vai falar</summary><div style="display:flex;flex-wrap:wrap;gap:.35rem;padding:.45rem 0 0">${quem.map(p => botao(quer(p), esc(nomeB(p)))).join("")}</div></details>`);
+  }
   // sugestões do que dizer
   if (S.sug?.l?.length && S.sug.id === ult?.id) g.push(`<div style="${LINHA}margin-top:.55rem;align-items:stretch">${S.sug.l.map((x, i) => botao(`cv('sug',${i})`, esc(x), "max-width:210px;white-space:normal;text-align:left;font-weight:400;line-height:1.3;")).join("")}</div>`);
   if (!oc.thread.messages.some(m => m.author === "user")) g.push(`<div style="margin-top:.55rem">${botao("cv('painel','cena')", "montar a cena")}</div>`); // conversa nova
@@ -83,7 +91,7 @@ function desenhar(m) {
   const ult = ultimaVista("user"), fim = id != null && ult?.id === id, perto = fim || l.slice(-2).some(x => x.id === id);
   const p = autorDe(m), nome = eu ? nomeEu() : bonito(m.name || nomePrincipal());
   let txt = String(m.content || "").replace(RE_MARCA, "");
-  if (eu && !txt.trim() && txt !== m.content) { m.wrapperStyle = "display:none"; m.content = "…"; return; } // toque num botão sem texto: some antes de aparecer
+  if (eu && ((!txt.trim() && txt !== m.content) || (mandado() && !/^\s*\//.test(txt) && !l.some(x => x.id === id)))) { m.wrapperStyle = "display:none"; m.content = "…"; return; } // toque num botão sem texto: some antes de aparecer
   const av = { ...(m.avatar || {}) }; for (const k in av) if (av[k] == null) delete av[k];
   if (sis) {
     m.name = " "; m.avatar = { ...av, size: 0 };
@@ -121,6 +129,7 @@ function desenhar(m) {
 // o que a IA lê nas respostas normais do Perchance: um bilhete com a situação, só na última mensagem
 // (o Perchance às vezes começa a responder antes de avisar que a sua mensagem chegou: por isso a mensagem ainda desconhecida conta como a última)
 let leituraIA = 0, lida = 0;
+const pedidoDeFala = (p, t) => { const n = nomeB(p), eu = nomeEu(); return `Agora ${n} fala isto, do jeito de ${n} e com naturalidade: “${t.trim().slice(0, 600)}”. Quem escreveu isso foi ${eu}: se estiver como um pedido (“fala que…”, “conta que…”), “eu”, “me” e “mim” são ${eu}; se já estiver como a fala pronta, são ${n}. ${n} fala por vontade própria: ninguém pediu nada, e não comente o pedido.`; };
 const RE_DIRECAO = /\s*\[([^\[\]\n]{3,300})\]\s*$/; // [assim] no fim da mensagem: ninguém ouve, só orienta quem vai falar
 function anotar(m) {
   leituraIA = Date.now();
@@ -130,7 +139,8 @@ function anotar(m) {
   const l = oc.thread.messages, nova = m.id > (l.at(-1)?.id ?? -1) && !l.some(x => x.id === m.id);
   if (!nova && ultimaVista("ai")?.id !== m.id) return;
   lida = m.id; let dir = S.dir;
-  if (m.author === "user") { const k = m.content.match(RE_DIRECAO); if (k) { m.content = m.content.slice(0, k.index); dir = `Siga esta orientação: ${k[1].trim()}.`; } }
+  if (m.author === "user" && nova && mandado() && !/^\s*\//.test(m.content)) { dir = pedidoDeFala(mandado(), m.content); m.content = "..."; } // era um pedido, não uma fala sua
+  else if (m.author === "user") { const k = m.content.match(RE_DIRECAO); if (k) { m.content = m.content.slice(0, k.index); dir = `Siga esta orientação: ${k[1].trim()}.`; } }
   const n = [situacao()];
   const v = !motor() && S.gente[0]?.vida ? vidaDe(S.gente[0]) : ""; if (v) n.push(`Vida própria de ${nomePrincipal()} (nunca conta de graça o que esconde):\n${v}`);
   const h = !motor() && S.gente[0] ? outrasConversas(S.gente[0]).slice(0, 1500) : ""; if (h) n.push(`O que ${nomePrincipal()} lembra de outras conversas com ${nomeEu()} (só comente se vier ao caso):\n${h}`);

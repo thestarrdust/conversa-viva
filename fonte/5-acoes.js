@@ -111,6 +111,7 @@ const ACOES = {
   assunto: k => { const x = ASSUNTOS[k]; S.seg = null; if (x) return rodada(emGrupo() ? { n: Math.min(2, presentes().length), instr: x[1] } : { quem: "m", instr: x[1] }); },
   cochichar(id) { S.seg = id && S.seg !== id ? id : null; return salvar(); },
   citar(id) { const m = id != null && oc.thread.messages.find(x => x.id === id), p = m && autorDe(m); S.cit = m ? { p: p?.id || null, n: bonito(m.name || nomePrincipal()), t: puro(m.content).slice(0, 110) } : null; return salvar(); },
+  mandar(id) { S.mando = id && S.mando !== id ? id : null; if (S.mando) S.cit = null; return salvar(); },
   mais: () => { S.mais = !S.mais; },
   alguem: () => { S.seg = null; return rodada({}); },
   entre: () => { S.seg = null; return rodada({ entre: true, n: sorteia([3, 4, 4, 5]) }); },
@@ -155,7 +156,7 @@ const ACOES = {
     const l = oc.thread.messages, t0 = Date.now(); let i = l.length; const ids = [];
     const dela = new Set(S.ef.flatMap(e => e.nar)); // "Fulano saiu." que veio da resposta sai junto
     while (i > 0 && (l[i - 1].author === "ai" || dela.has(l[i - 1].id) || (l[i - 1].hiddenFrom || []).includes("user"))) { i--; if (l[i].author === "ai") ids.push(l[i].id); }
-    if (!ids.length) return; const op = S.ult ? { ...copia(S.ult) } : {}; const so = !motor() && ids.length > 1 ? [ids[0]] : ids;
+    if (!ids.length) return; const op = S.ult ? { ...copia(S.ult) } : {}; const da = ids.filter(id => S.ult?.ids?.includes(id)), so = da.includes(ids[0]) ? da : [ids[0]]; // só a última rodada, não as falas de antes
     turno++; S.sug = null; S.dif = null;
     const orfas = conferirEfeitos(l.filter(m => !so.includes(m.id))); await apagarMensagens([...so, ...orfas]);
     if (motor()) return rodada({ ...op, n: op.entre ? 4 : undefined });
@@ -222,6 +223,16 @@ function chegouMinha(m) {
   if (sincronizar()) depois(botoes);
   const c = t.match(/^\/([a-zà-ú]+)\s*([\s\S]*)$/i), cmd = c && COMANDOS[semAcento(c[1])];
   if (cmd) { comandos.add(id); tirar(m); depois(() => cmd(c[2].trim())); return true; }
+  const man = mandado(); S.mando = null;
+  if (man && t) { // você escreveu o que a pessoa vai falar: a sua mensagem some e ela fala
+    const alvo = S.gente.find(p => p.c === n && n > 0 && p.aqui !== false && !p.semFicha) || man, asp = t.match(/^["“”«]([\s\S]+)["“”»]$/), seg = segredo();
+    comandos.add(id); tirar(m); delete S.horas[id];
+    if (menores().length && intimo(t)) { S.erro = { limite: 1 }; depois(salvar); return true; }
+    instr = pedidoDeFala(alvo, asp ? asp[1] : t);
+    if (!motor() && !asp) { S.dir = instr; depois(continuar); }
+    else depois(() => rodada({ quem: alvo.id, so: seg === alvo ? seg.id : null, instr: instr + " ", ped: 1, exato: asp ? asp[1].trim() : "" }));
+    return true;
+  }
   const dir = t.match(RE_DIRECAO); if (dir) { t = t.slice(0, dir.index).trim(); instr = `Siga esta orientação: ${dir[1].trim()}.`; }
   // enviou e tocou num nome antes de a caixa limpar: a segunda mensagem é só o toque
   const antes = oc.thread.messages.at(-2);
@@ -303,7 +314,7 @@ oc.thread.on("MessageEdited", evento(async ({ message: m }) => {
   const sentir = () => depois(async () => { await salvar(); if (oc.thread.messages.at(-1)?.id === id) extras(turno, id); });
   if (refez) { const orfas = conferirEfeitos(oc.thread.messages.filter(x => x.id !== id)); if (orfas.length) depois(() => apagarMensagens(orfas)); }
   if (refez && m.customData?.cv && motor()) { // numa fala nossa, refaz com a personalidade certa
-    const p = autorDe(m); let f = []; try { f = p ? await gerarFalas({ antes: id }, p) : []; } catch (e) { console.error(e); }
+    const p = autorDe(m); let f = []; try { f = p ? await gerarFalas({ antes: id, instr: m.customData.ped || "" }, p) : []; } catch (e) { console.error(e); }
     if (f[0]) { m.content = f[0].t; quero(id, { content: f[0].t }); sentir(); return true; }
   }
   if (refez) { const x = cfg("limpeza") ? await limpar(m) : false; sentir(); return x; }

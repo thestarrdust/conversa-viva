@@ -236,8 +236,8 @@ const passou = n => { for (const f of S.fios) f.r = (f.r || 0) + n; };
 const trazer = t => t ? `Se couber na conversa, alguém traz de volta, de um jeito natural, isto que ficou em aberto e já com alguma consequência: “${t}”. ` : "";
 let turno = 0, ultimaAtividade = Date.now(), quebrouSilencio = false;
 const agora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-async function inserir(f, so) {
-  const u = novoId(), m = { author: "ai", content: f.t, expectsReply: false, customData: so ? { cv: u, so } : { cv: u } };
+async function inserir(f, so, ped) { // ped = o que você pediu para a pessoa falar (o 🔁 usa de novo)
+  const u = novoId(), m = { author: "ai", content: f.t, expectsReply: false, customData: { cv: u, ...(so && { so }), ...(ped && { ped }) } };
   if (f.p.id !== "m") m.name = nomeDe(f.p);
   const ok = await mudar(l => { l.push(m); }, l => l.some(x => x.customData?.cv === u));
   const x = (Array.isArray(ok) ? ok : oc.thread.messages).find(x => x.customData?.cv === u && x.id != null);
@@ -252,11 +252,11 @@ async function rodada(op = {}) {
   if (foco && foco.aqui === false) voltou(foco);
   if (!op.instr && !op.so && !op.todos && !op.fio) op = { ...op, fio: fioDeVolta() };
   S.sug = null; S.erro = null; S.dif = null;
-  S.falando = { n: foco ? nomeB(foco) : "" }; S.ult = { quem: op.quem || null, entre: !!op.entre, todos: !!op.todos, so: op.so || null, instr: op.instr || "", fio: op.fio || "" };
+  S.falando = { n: foco ? nomeB(foco) : "" }; S.ult = { quem: op.quem || null, entre: !!op.entre, todos: !!op.todos, so: op.so || null, instr: op.instr || "", ped: !!op.ped, fio: op.fio || "" };
   salvar();
   let falas = [];
   for (let t = 0; t < 2 && !falas.length; t++) {
-    try { falas = await gerarFalas(op, foco); if (menores().length) falas = falas.filter(f => !intimo(f.t)); } catch (e) { console.error("Conversa Viva:", e); }
+    try { falas = op.exato && foco ? [{ p: foco, t: op.exato }] : await gerarFalas(op, foco); if (menores().length) falas = falas.filter(f => !intimo(f.t)); } catch (e) { console.error("Conversa Viva:", e); }
     if (meu !== turno) return;
   }
   if (!falas.length) { S.falando = null; S.erro = copia(op); return salvar(); }
@@ -267,7 +267,7 @@ async function rodada(op = {}) {
       await espera(limite(700 + falas[i].t.length * 20, 900, 3600));
       if (meu !== turno) return;
     }
-    id = await inserir(falas[i], op.so); if (id) novas.push(id);
+    id = await inserir(falas[i], op.so, op.ped ? op.instr : ""); if (id) { novas.push(id); if (S.ult) S.ult.ids = [...novas]; }
     if (meu !== turno) return;
   }
   S.falando = null; ultimaAtividade = Date.now(); passou(1);
