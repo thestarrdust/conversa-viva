@@ -65,10 +65,13 @@ function rodape() {
   const per = S.perdeu && meu && S.gente.find(p => p.id === S.perdeu && p.aqui !== false);
   const desde = per ? S.aus.findLast(a => a.p === per.id)?.ate ?? 0 : 0; // o convite some depois de três mensagens suas
   if (per && presentes().length > 1 && oc.thread.messages.filter(m => m.author === "user" && m.id > desde).length < 3) g.push(`<div style="margin-top:.5rem">${botao("cv('contar')", `contar a ${esc(nomeB(per))} o que rolou`)}</div>`);
-  if (!man) { // escolher o que alguém vai falar
+  const foto = botao("cv('painel','foto')", "mandar foto"), lado = x => g.push(`<div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:.35rem;margin-top:.55rem">${x}${foto}</div>`);
+  if (man) { /* a caixa está reservada para a fala da pessoa */ }
+  else { // escolher o que alguém vai falar
     const quem = grupo ? (motor() ? presentes().filter(p => !p.semFicha) : []) : [S.gente[0]], quer = p => `cv('mandar','${p.id}')`;
-    if (quem.length === 1) g.push(`<div style="margin-top:.55rem">${botao(quer(quem[0]), `escolher o que ${esc(nomeB(quem[0]))} vai falar`)}</div>`);
-    else if (quem.length) g.push(`<details style="margin-top:.55rem"><summary style="display:inline-block;list-style:none;cursor:pointer;user-select:none;background:${t.ficha};border-radius:8px;padding:.45rem .7rem;font:500 .82rem/1.2 sans-serif">escolher o que alguém vai falar</summary><div style="display:flex;flex-wrap:wrap;gap:.35rem;padding:.45rem 0 0">${quem.map(p => botao(quer(p), esc(nomeB(p)))).join("")}</div></details>`);
+    if (quem.length === 1) lado(botao(quer(quem[0]), `escolher o que ${esc(nomeB(quem[0]))} vai falar`));
+    else if (quem.length) lado(`<details><summary style="display:inline-block;list-style:none;cursor:pointer;user-select:none;background:${t.ficha};border-radius:8px;padding:.45rem .7rem;font:500 .82rem/1.2 sans-serif">escolher o que alguém vai falar</summary><div style="display:flex;flex-wrap:wrap;gap:.35rem;padding:.45rem 0 0">${quem.map(p => botao(quer(p), esc(nomeB(p)))).join("")}</div></details>`);
+    else lado("");
   }
   // sugestões do que dizer
   if (S.sug?.l?.length && S.sug.id === ult?.id) g.push(`<div style="${LINHA}margin-top:.55rem;align-items:stretch">${S.sug.l.map((x, i) => botao(`cv('sug',${i})`, esc(x), "max-width:210px;white-space:normal;text-align:left;font-weight:400;line-height:1.3;")).join("")}</div>`);
@@ -84,6 +87,7 @@ ${linha("Puxar assunto", chips(ASSUNTOS, "assunto", v => v[0]))}${meu && present
   return caixa(g.join(""));
 }
 
+const RE_FOTO = /^\((?:mandou|mostrou) uma foto[^)]*\)\s*/; // a descrição que as pessoas leem no lugar da imagem
 const temFundo = () => cfg("fundo") && (cfg("modo") === "cel" || !!(S.cena.lugar || S.cena.hora || S.cena.clima)); // os cenários são sempre escuros
 function desenhar(m) {
   if ((m.hiddenFrom || []).includes("user")) return;
@@ -112,6 +116,7 @@ function desenhar(m) {
   if (!/<image>|```/i.test(txt)) txt = txt.replace(/(^|[^*\\])\*(?![*\s])([^*\n]+?)\*(?!\*)/g, (_, a, b) => `${a}<em style="opacity:1;color:${eu ? "inherit" : t.acao}">${b}</em>`);
   const hora = (cfg("hora") || cfg("modo") === "cel") && S.horas[id] ? `<span style="margin-left:auto;font-size:.68rem;opacity:.65">${S.horas[id]}${eu && cfg("modo") === "cel" ? ` <span style="color:#53bdeb;letter-spacing:-3px">✓✓</span>&nbsp;` : ""}</span>` : "";
   const so = m.customData?.so, com = so && S.gente.find(x => x.id === so), re = m.customData?.re;
+  if (m.customData?.foto) txt = `<img src="${m.customData.foto}" alt="foto" style="display:block;width:100%;max-width:300px;border-radius:8px;margin:.15rem 0 .3rem">\n\n${txt.replace(RE_FOTO, "") || " "}`;
   if (re) txt = `<div style="border-left:2px solid ${t.cor};background:#0000002b;border-radius:6px;padding:.25rem .55rem;margin-bottom:.35rem;font-size:.8em;line-height:1.3;opacity:.9"><b>${esc(re.n)}</b><br>${esc(re.t)}</div>\n\n${txt}`;
   // dentro do balão, para dar leitura em qualquer fundo: quem ouviu o cochicho e o "responder"
   const dentro = [], nota = "font-size:.74rem;opacity:.6;";

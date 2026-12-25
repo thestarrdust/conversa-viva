@@ -59,10 +59,10 @@ function detalhes(alvo, geral) {
   if (seg) { if (!geral && (!alvo || alvo === seg)) { alvo = seg; d.so = seg.id; } else S.seg = null; }
   return { d, alvo };
 }
-async function dizer(texto) {
+async function dizer(texto, foto) {
   const u = novoId(), m = motor(), { d, alvo } = detalhes(null);
   turno++; S.sug = null; S.erro = null; S.dif = null; ultimaAtividade = Date.now(); quebrouSilencio = false;
-  await mudar(l => { l.push({ author: "user", content: texto, expectsReply: !m, customData: { cv: u, ...d } }); }, l => l.some(x => x.customData?.cv === u));
+  await mudar(l => { l.push({ author: "user", content: texto, expectsReply: !m, customData: { cv: u, ...d, ...(foto && { foto }) } }); }, l => l.some(x => x.customData?.cv === u));
   const x = oc.thread.messages.find(x => x.customData?.cv === u); if (x?.id != null) S.horas[x.id] = agora();
   if (m && (alvo || cfg("quem") === "auto")) return rodada(alvo ? { quem: alvo.id, so: d.so } : {});
   salvar();

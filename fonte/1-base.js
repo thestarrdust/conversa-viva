@@ -23,7 +23,7 @@ const PADRAO = {
   limpeza: true,     // corta falas de outra pessoa e frases de robô
 };
 
-const VERSAO = 8;
+const VERSAO = 9;
 
 /* ================= relógio =================
    Este código roda num quadro escondido da página, e o navegador atrasa os relógios de quadros escondidos para uma volta

@@ -4,7 +4,7 @@ let raiz = null, aba = "pessoas", rasc = null, novaP = { nome: "", desc: "" }, t
 const h = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const ABAS = { pessoas: "Pessoas", cena: "Cena", memoria: "Memória", ajustes: "Ajustes", ajuda: "Ajuda" };
 function abrirPainel(a) {
-  if (a && ABAS[a]) aba = a;
+  if (a && (ABAS[a] || a === "foto")) aba = a; else if (aba === "foto") aba = "pessoas";
   if (!raiz) montarPainel();
   rasc = novoRasc(); pintar(); raiz.scrollTop = 0; oc.window.show({ width: 390 }); S.pa = 1;
 }
@@ -99,6 +99,7 @@ ${l.length ? `<details data-d="tirarconversa" ${abertos.has("tirarconversa") ? "
 <div class="k"><h3>A mesma história em várias conversas</h3><p>Na aba Memória, marque quais conversas são da mesma história. O que acontece numa vale nas outras, e quem não estava continua sem saber.</p></div>
 <div class="k"><h3>Vida própria</h3><p>Se quiser, na aba Pessoas, em <b>Editar</b>, dá para escrever o que cada um quer, teme e esconde. Fica vazio até você preencher. Ali também dá para mudar o que um sente pelo outro.</p></div>
 <div class="k"><h3>Escolher o que alguém vai falar</h3><p>Toque em <b>escolher o que alguém vai falar</b>, escolha a pessoa, escreva na caixa e envie. Ela diz isso do jeito dela, e o seu pedido não aparece na conversa. Se você escrever “entre aspas”, sai exatamente igual.</p></div>
+<div class="k"><h3>Mandar foto</h3><p>Toque em <b>mandar foto</b>, escolha a imagem e descreva o que aparece nela. As pessoas não enxergam a foto, só o que você descrever.</p></div>
 <div class="k"><h3>Em “mais”, na conversa</h3><p>Deixar conversarem entre si, cochichar com alguém, puxar assunto, fazer acontecer algo, mudar de lugar, passar o tempo, refazer ou mudar a última fala.</p></div>
 <div class="k"><h3>Dirigir a cena</h3><p>Termine a mensagem com uma orientação entre colchetes. Ninguém ouve, mas quem falar vai seguir. Ex.: <b>oi, sumida [ela está fingindo que não me viu]</b>. Também dá para mandar só os colchetes e tocar num nome.</p></div>
 <div class="k"><h3>Comandos</h3><p class="m">/cena praia, /evento, /conversem, /lembrar a Ana odeia coentro, /sai Ana, /chega Ana, /resumo, /painel</p></div>`,
@@ -110,6 +111,19 @@ function pintar() {
 }
 const pessoa = id => S.gente.find(p => p.id === id);
 const guardar = () => { salvar(); pintar(); };
+// foto para a conversa: pequena o bastante para não pesar no save
+let fotoNova = { u: "", d: "", l: "" };
+const lerFoto = () => { for (const k of ["d", "l"]) { const e = raiz.querySelector("#foto" + k); if (e) fotoNova[k] = e.value; } };
+const reduzida = url => new Promise((ok, no) => {
+  const i = new Image(); i.onerror = no;
+  i.onload = () => { let lado = 640, q = .72, u = ""; for (let t = 0; t < 6; t++) { const k = Math.min(1, lado / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); u = c.toDataURL("image/webp", q); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", q); if (u.length < 60000) break; lado *= .85; q -= .07; } ok(u); };
+  i.src = url;
+});
+TELAS.foto = () => `<div class="k"><h3>Mandar uma foto</h3>${fotoNova.u ? `<img src="${fotoNova.u}" alt="" style="display:block;max-width:100%;max-height:300px;border-radius:8px;margin:.3rem 0 .6rem">` : ""}<div class="r"><button data-a="escolherfoto">${fotoNova.u ? "Trocar foto" : "Escolher foto"}</button></div>
+<label class="c">O que aparece na foto<textarea id="fotod" style="min-height:4.5rem" placeholder="Ex.: eu na praia com um cachorro caramelo no colo">${h(fotoNova.d)}</textarea></label><small>A IA do Perchance não enxerga imagens. As pessoas só sabem o que você descrever aqui.</small>
+<label class="c">Sua mensagem junto (opcional)<input type="text" id="fotol" value="${h(fotoNova.l)}" placeholder="Ex.: olha quem eu achei"></label></div>
+<p class="m">A foto fica guardada só na conversa, neste aparelho, e vai junto quando você exportar o save.</p>
+<div class="fim"><button class="ok" data-a="mandarfoto" ${fotoNova.u ? "" : "disabled"}>Mandar foto</button></div>`;
 function miniatura(url, lado = 96) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"), s = Math.min(i.width, i.height); c.width = c.height = lado; c.getContext("2d").drawImage(i, (i.width - s) / 2, Math.max(0, (i.height - s) / 4), s, s, 0, 0, lado, lado); let u = c.toDataURL("image/webp", .75); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", .75); ok(u); }; i.onerror = no; i.src = url; }); }
 const separarVida = p => { const d = (p.id !== "m" && p.desc) || "", k = d.search(RE_VIDA); if (k >= 0) { p.vida = d.slice(k).trim().replace(/^vida pr[oó]pria\s*:\s*/i, ""); p.desc = d.slice(0, k).trim(); } return p; };
 async function entrar(p) { S.gente.push(separarVida(p)); noRasc("c:" + p.nome); noRasc(p.id, true); S.aus.push({ p: p.id, de: null, ate: ultimoId() }); pintar(); botoes(); await narrar(`${nomeB(p)} chegou.`, false, { t: "chegou", p: p.id }); salvar(); }
@@ -146,6 +160,15 @@ async function comecarCena() {
   if (fala && motor()) return rodada({ n: Math.min(2, presentes().length), instr: "A cena acabou de começar, do jeito que está na última narração. Alguém puxa a conversa a partir disso, de um jeito natural, sem explicar a cena." });
 }
 const CLIQUES = {
+  escolherfoto: () => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+    i.onchange = () => { const r = new FileReader(); r.onload = () => reduzida(r.result).then(u => { lerFoto(); fotoNova.u = u; pintar(); }).catch(() => avisar("Não consegui abrir essa imagem")); if (i.files[0]) r.readAsDataURL(i.files[0]); }; i.click();
+  },
+  mandarfoto: () => {
+    lerFoto(); const { u, d, l } = fotoNova; if (!u) return;
+    const x = d.replace(/[()\[\]\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 300); fotoNova = { u: "", d: "", l: "" }; fecharPainel(); S.mando = null;
+    return dizer(`(${cfg("modo") === "cel" ? "mandou" : "mostrou"} uma foto${x ? `: ${x}` : ""})${l.trim() ? "\n" + l.trim() : ""}`, u);
+  },
   fechar: fecharPainel, aba: v => { aba = v; pintar(); raiz.scrollTop = 0; },
   chamar: v => { const x = catalogo().find(c => c.nome === v); if (x) { entrar(novaPessoa({ nome: x.nome, desc: x.desc || "", lemb: x.lemb || "", foto: x.foto || "", vida: x.vida || "", semFoto: !x.foto })); avisar(`${bonito(x.nome)} chegou`); } },
   criar: () => { const n = novaP.nome.trim(); if (!n) return avisar("Falta o nome"); if (S.gente.some(p => semAcento(nomeDe(p)) === semAcento(n)) || semAcento(n) === semAcento(nomeEu())) return avisar("Já tem alguém com esse nome"); entrar(novaPessoa({ nome: n, desc: novaP.desc.trim(), semFoto: true })); novaP = { nome: "", desc: "" }; pintar(); avisar(`${bonito(n)} chegou`); },
