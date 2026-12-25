@@ -72,8 +72,14 @@ ${(PD.turmas || []).length ? `<div class="k"><h3>Turmas salvas</h3><div class="r
 <div class="fim"><button class="ok" data-a="aplicar">Começar a cena</button></div>`;
   },
   memoria() {
-    const l = outras();
-    return `<div class="k"><h3>A mesma história em outras conversas</h3><small>Ligue em cada conversa que faz parte da mesma história: o que acontece numa vale nas outras, e quem não estava continua sem saber. Funciona entre as conversas em que ${h(bonito(nomePrincipal()))} é personagem principal.</small>${liga("hist", "Esta conversa faz parte", "", !!S.hist)}${S.hist ? `${l.map(x => `<details data-d="h${h(x.k)}" ${abertos.has("h" + x.k) ? "open" : ""} style="border-top:1px solid var(--b)"><summary>${h(bonito(x.n))}</summary><p class="m" style="white-space:pre-line">${h(x.m || x.u || "Ainda sem anotações.")}</p><div class="r" style="margin:0 0 .6rem"><button class="x" data-a="esquecerconversa" data-v="${h(x.k)}">Esquecer esta conversa</button></div></details>`).join("") || `<p class="m" style="margin-top:.6rem">Nenhuma outra conversa ligada ainda. Abra a outra, venha neste mesmo lugar e ligue também.</p>`}<label class="c">O que as outras vão saber desta aqui<textarea data-a="hm" style="min-height:6rem" placeholder="Ainda sem anotações.">${h(S.hm || "")}</textarea></label><div class="r"><button data-a="anotar" ${trabalhando ? "disabled" : ""}>${trabalhando === "hist" ? "Anotando…" : "Anotar agora"}</button></div>` : ""}</div>
+    const l = conversas(), anotadas = outras(), quando = q => q > 1e11 ? new Date(q).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }) : "";
+    const linha = (k, nome, sub, on) => `<div class="li"><div>${nome}${sub ? `<br><small>${sub}</small>` : ""}</div><label class="sw"><input type="checkbox" aria-label="${nome}" data-a="conversa" data-id="${h(k)}" ${on ? "checked" : ""} ${trabalhando ? "disabled" : ""}><span></span></label></div>`;
+    const com = x => [/^(com |a dois)/.test(x.n) ? "" : x.p?.length > 1 ? "com " + eDe(x.p.slice(1, 5).map(bonito)) + (x.p.length > 5 ? " e outros" : "") : "a dois", quando(x.q)].filter(Boolean).join(" · ");
+    return `<div class="k"><h3>A mesma história em outras conversas</h3><small>Marque as conversas que são da mesma história. O que acontece numa vale nas outras, e quem não estava continua sem saber.</small><div style="margin-top:.4rem">${linha(S.tid, "Esta conversa", "", S.hist)}${l.map(x => linha(x.k, h(bonito(x.n)), h(com(x)), x.on)).join("")}</div>
+<p class="m" style="margin:.5rem 0 0">${l.length ? `Aqui aparecem as conversas em que ${h(bonito(nomePrincipal()))} é personagem principal.` : `Ainda não há outra conversa em que ${h(bonito(nomePrincipal()))} seja personagem principal. As que você já tinha aparecem depois de abertas uma vez.`}</p>
+${S.hist ? `<label class="c">O que as outras vão saber desta aqui<textarea data-a="hm" style="min-height:6rem" placeholder="Ainda sem anotações.">${h(S.hm || "")}</textarea></label><div class="r"><button data-a="anotar" ${trabalhando ? "disabled" : ""}>${trabalhando === "hist" ? "Anotando…" : "Anotar agora"}</button></div>` : ""}
+${anotadas.length ? `<details data-d="anotadas" ${abertos.has("anotadas") ? "open" : ""}><summary>O que esta aqui sabe das outras</summary>${anotadas.map(x => `<p style="margin:.6rem 0 0"><b>${h(bonito(x.n))}</b></p><p class="m" style="white-space:pre-line;margin:.1rem 0 0">${h(x.m || x.u || "Ainda sem anotações.")}</p>`).join("")}</details>` : ""}
+${l.length ? `<details data-d="tirarconversa" ${abertos.has("tirarconversa") ? "open" : ""}><summary>Tirar uma conversa da lista</summary><div class="r">${l.map(x => `<button class="x" data-a="esquecerconversa" data-v="${h(x.k)}">${h(bonito(x.n))}</button>`).join("")}</div></details>` : ""}</div>
 <div class="k"><h3>O que já aconteceu</h3><small>Resumo que as pessoas usam para não esquecer a história. Ele se atualiza sozinho nas conversas em grupo.</small><textarea data-a="memoria" style="min-height:11rem;margin-top:.6rem" placeholder="Ainda não há resumo.">${h(S.memoria)}</textarea><div class="r"><button data-a="resumir" ${trabalhando ? "disabled" : ""}>${trabalhando === "memoria" ? "Resumindo…" : "Atualizar agora"}</button></div></div>
 <div class="k"><h3>Para nunca esquecer</h3><small>Fatos fixos. A conversa também guarda alguns sozinha.</small><div style="margin-top:.4rem">${S.fatos.map((f, i) => `<div class="li"><div>${h(f.t)}${naoSabe(f)}</div><button class="x" data-a="esquecer" data-v="${i}">apagar</button></div>`).join("") || `<p class="m">Nada guardado ainda.</p>`}</div><label class="c">Guardar um fato<input type="text" id="fato" placeholder="Ex.: Ana tem medo de altura" maxlength="160"></label><div class="r"><button class="ok" data-a="guardar">Guardar</button></div></div>
 <div class="k"><h3>Ainda vai dar assunto</h3><small>Coisas que ficaram em aberto. De vez em quando uma delas volta, com alguma consequência.</small><div style="margin-top:.4rem">${S.fios.map((f, i) => `<div class="li"><div>${h(f.t)}</div><button class="x" data-a="soltarfio" data-v="${i}">apagar</button></div>`).join("") || `<p class="m">Nada em aberto agora.</p>`}</div><label class="c">Deixar algo em aberto<input type="text" id="fio" placeholder="Ex.: alguém riscou o carro do João e ninguém contou" maxlength="150"></label><div class="r"><button class="ok" data-a="guardarfio">Guardar</button></div></div>`;
@@ -90,7 +96,7 @@ ${(PD.turmas || []).length ? `<div class="k"><h3>Turmas salvas</h3><div class="r
 <div class="k"><h3>Quem não estava não sabe</h3><p>Se alguém sai e volta, não sabe o que rolou nesse meio-tempo. Vale também para quem chega no meio da conversa. Quando a pessoa volta, aparece o botão <b>contar o que rolou</b>.</p></div>
 <div class="k"><h3>Montar a cena</h3><p>Na aba Cena você escolhe de uma vez quem está ali, onde, quando e o que está acontecendo. A turma pode ser salva e usada de novo em outra conversa da mesma pessoa.</p></div>
 <div class="k"><h3>Apagar desfaz</h3><p>Quando você apaga ou refaz uma fala, o que ela causou também volta atrás: raiva, carinho, lembranças, mudança de lugar, alguém que foi embora.</p></div>
-<div class="k"><h3>A mesma história em várias conversas</h3><p>Na aba Memória, ligue <b>Esta conversa faz parte</b> em cada conversa da mesma história. O que acontece numa vale nas outras, e quem não estava continua sem saber.</p></div>
+<div class="k"><h3>A mesma história em várias conversas</h3><p>Na aba Memória, marque quais conversas são da mesma história. O que acontece numa vale nas outras, e quem não estava continua sem saber.</p></div>
 <div class="k"><h3>Vida própria</h3><p>Se quiser, na aba Pessoas, em <b>Editar</b>, dá para escrever o que cada um quer, teme e esconde. Fica vazio até você preencher. Ali também dá para mudar o que um sente pelo outro.</p></div>
 <div class="k"><h3>Em “mais”, na conversa</h3><p>Deixar conversarem entre si, cochichar com alguém, puxar assunto, fazer acontecer algo, mudar de lugar, passar o tempo, refazer ou mudar a última fala.</p></div>
 <div class="k"><h3>Dirigir a cena</h3><p>Termine a mensagem com uma orientação entre colchetes. Ninguém ouve, mas quem falar vai seguir. Ex.: <b>oi, sumida [ela está fingindo que não me viu]</b>. Também dá para mandar só os colchetes e tocar num nome.</p></div>
@@ -158,18 +164,18 @@ const CLIQUES = {
       const p = S.gente.find(p => p.id === x.k); if (!p || p.id === "m" || doCat.has(semAcento(x.nome))) return { nome: x.nome };
       return { nome: x.nome, desc: p.desc || "", vida: p.vida || "", lemb: p.lemb || "", foto: (p.foto || "").length < 9000 ? p.foto || "" : "" };
     }), { modo, quem, fala, novos, ...c } = rasc;
-    noPersonagem(d => { d.turmas = [...(d.turmas || []).filter(t => semAcento(t.n) !== semAcento(n)), { n, g: gente, c: copia(c), modo }].slice(-12); }); abertos.delete("salvar"); pintar(); avisar("Turma salva");
+    noPersonagem(d => { d.turmas = [...(d.turmas || []).filter(t => semAcento(t.n) !== semAcento(n)), { n, g: gente, c: copia(c), modo }].slice(-12); d.tw = Date.now(); }); abertos.delete("salvar"); pintar(); avisar("Turma salva");
   },
   usarturma: v => {
     const t = PD.turmas?.[v]; if (!t) return; const achou = genteDaCena(t.g);
     rasc = { ...copia(t.c), modo: t.modo || cfg("modo"), fala: rasc.fala, quem: t.g.map(g => achou.find(x => semAcento(x.nome) === semAcento(g.nome))?.k).filter(Boolean), novos: t.g }; pintar(); avisar(bonito(t.n));
   },
-  apagarturma: v => { const n = PD.turmas?.[v]?.n; noPersonagem(d => { d.turmas = (d.turmas || []).filter(t => t.n !== n); }); pintar(); },
+  apagarturma: v => { const n = PD.turmas?.[v]?.n; noPersonagem(d => { d.turmas = (d.turmas || []).filter(t => t.n !== n); d.tw = Date.now(); }); pintar(); },
   rmodo: v => { rasc.modo = v; pintar(); }, rlugar: v => { rasc.lugar = rasc.lugar === v ? "" : v; pintar(); }, rhora: v => { rasc.hora = rasc.hora === v ? "" : v; pintar(); }, rclima: v => { rasc.clima = rasc.clima === v ? "" : v; pintar(); },
   aplicar: () => comecarCena(),
   limparcena: () => { S.cena = {}; rasc = { ...novoRasc(), quem: rasc.quem }; mudarCena({}, true); guardar(); avisar("Cenário tirado"); },
   async anotar() { trabalhando = "hist"; pintar(); await manterHistoria(true); trabalhando = ""; pintar(); avisar("Anotado"); },
-  esquecerconversa: v => { noPersonagem(d => { d.cvh = { ...d.cvh }; delete d.cvh[v]; }); pintar(); avisar("Esquecida"); },
+  esquecerconversa: v => { anotarLista(v, { x: 1 }); pintar(); avisar("Tirada da lista"); },
   async resumir() { trabalhando = "memoria"; pintar(); const r = await manterMemoria(turno, true); trabalhando = ""; pintar(); avisar(r === "ok" ? "Resumo atualizado" : r === "vazio" ? "Já está em dia" : "Não deu certo, tente de novo"); },
   esquecer: v => { S.fatos.splice(+v, 1); guardar(); }, guardar: () => { if (guardarFato(raiz.querySelector("#fato").value)) guardar(); },
   soltarfio: v => { S.fios.splice(+v, 1); guardar(); }, guardarfio: () => { const t = raiz.querySelector("#fio").value.trim(); if (t) { novoFio(t); guardar(); } },
@@ -186,14 +192,14 @@ const CLIQUES = {
   economia: () => { S.cfg.humor = S.cfg.sug = false; guardar(); avisar("Extras desligados"); }, padrao: () => { S.cfg = { modo: S.cfg.modo }; pararSom(); mudarCena({}, true); guardar(); botoes(); avisar("Tudo no padrão"); },
 };
 const MUDOU = {
+  conversa: (v, k) => { const f = marcarConversa(k, v); trabalhando = f ? "hist" : ""; pintar(); salvar(); return f?.then(() => { trabalhando = ""; pintar(); }); },
   aqui: (v, id) => { presenca(pessoa(id), v); pintar(); }, desc: (v, id) => { const p = pessoa(id); p.desc = v.trim(); if (RE_VIDA.test(p.desc)) { separarVida(p); pintar(); } if (p.desc) p.semFicha = false; salvar(); botoes(); avisar("Ficha guardada"); },
   vida: (v, id) => { pessoa(id).vida = v.trim(); salvar(); avisar("Guardado"); }, rel: (v, id) => { S.rel[id] = v.trim(); salvar(); avisar("Guardado"); },
   af: (v, id) => { pessoa(id).af = +v; guardar(); }, tom: (v, id) => { pessoa(id).tom = +v; salvar(); CLIQUES.ouvir(0, id); },
-  rfala: v => { rasc.fala = v; }, hm: v => { S.hm = v.trim().slice(0, 1500); S.hp = { m: S.hm, k: S.hk || null }; publicar(true); salvar(); avisar("Guardado"); },
+  rfala: v => { rasc.fala = v; }, hm: v => { S.hm = v.trim().slice(0, 1500); S.hp = { m: S.hm, k: S.hk || null }; publicar(); salvar(); avisar("Guardado"); },
   rtexto: v => { rasc.lugar = v.trim(); pintar(); }, rextra: v => { rasc.extra = v.trim(); }, memoria: v => { S.memoria = v.trim(); salvar(); avisar("Memória guardada"); },
   falas: v => { S.cfg.falas = +v; salvar(); }, vol: v => { S.cfg.vol = +v; salvar(); if (tocando) tocando.g.gain.value = +v; },
   cfg: (v, k) => {
-    if (k === "hist") { const f = dividirHistoria(v); trabalhando = f ? "hist" : ""; pintar(); salvar(); return f?.then(() => { trabalhando = ""; pintar(); }); }
     S.cfg[k] = v; if (k === "som") tocarSom(); if (k === "voz") v ? CLIQUES.ouvir(0, "m") : window.speechSynthesis?.cancel(); if (k === "fundo" || k === "anima") mudarCena({}, true); salvar();
   },
 };
@@ -204,7 +210,9 @@ const MUDOU = {
   const estava = S.pa; delete S.pa; if (estava) oc.window.hide();
   let mudou = sincronizar() || chegouGente || eraCopia || antigo.v !== VERSAO; iniciou = true;
   if (!PD.cvid) noPersonagem(() => {}); // código para as conversas deste personagem se reconhecerem
-  if (S.hist) { if (trazerSentimentos()) mudou = true; const m = PD.cvh?.[S.tid]; if (!m || m.q < (S.hq || 0)) publicar(true); }
+  if (PD.cvt?.[S.tid]) S.hist = !!PD.cvt[S.tid].on; // pode ter sido marcada ou desmarcada de outra conversa
+  if (S.hist) { if (trazerSentimentos()) mudou = true; const m = PD.cvt?.[S.tid]; if (!m?.af || m.q < (S.hq || 0)) publicar(); }
+  registrar();
   botoes();
   const eu = S.gente.find(p => p.id === "m"), f = fotoPrincipal();
   if (eu && f.startsWith("data:") && eu.origem !== f.length) { try { eu.foto = await miniatura(f); eu.origem = f.length; mudou = true; } catch (e) { /* fica a letra */ } }

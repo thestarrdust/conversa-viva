@@ -115,11 +115,19 @@ const fichaDe = p => { const d = descDe(p), k = d.search(RE_VIDA); return k < 0 
 const vidaDe = p => { const d = descDe(p), k = d.search(RE_VIDA); return trocar(p.vida, nomeDe(p)).trim() || (k < 0 ? "" : d.slice(k).trim().replace(/^vida pr[oó]pria\s*:\s*/i, "")); };
 const lembreteDe = p => trocar(p.id === "m" ? (oc.thread.character.reminderMessage || oc.character.reminderMessage) : p.lemb, nomeDe(p)).trim();
 const fichaEu = () => trocar(oc.thread.userCharacter.roleInstruction || oc.character.userCharacter?.roleInstruction || oc.userCharacter?.roleInstruction, nomeEu()).trim();
-// Dados guardados no personagem (valem para todas as conversas dele). Outra conversa pode ter gravado depois que esta
-// abriu, então vale sempre a cópia mais nova que o Perchance mandou, e as mudanças são refeitas por cima dela.
-let PD = copia(oc.character.customData) || {}, mudPers = [], pdQ = Date.now();
-const noPersonagem = f => { const id = PD.cvid || novoId(), g = d => { d.cvid ||= id; f(d); }; g(PD); mudPers.push(g); return salvar(); };
-const receberPD = novo => { PD = novo; pdQ = Date.now(); for (const f of mudPers) f(PD); chegouPD(); };
+// Dados guardados no personagem (valem para todas as conversas dele). Mais de uma conversa pode gravar ao mesmo tempo,
+// então as cópias são juntadas: em cada item vale a anotação mais nova (w = quando foi anotada).
+let PD = copia(oc.character.customData) || {}, sujo = false;
+const noPersonagem = f => { PD.cvid ||= novoId(); f(PD); sujo = true; return salvar(); };
+function receberPD(novo) {
+  const meu = PD, cvt = { ...novo.cvt }; let atrasada = !novo.cvid && !!meu.cvid; // a cópia que chegou não tem algo que esta conversa anotou?
+  for (const [k, v] of Object.entries(meu.cvt || {})) if (!cvt[k] || (v.w || 0) > (cvt[k].w || 0)) { cvt[k] = v; atrasada = true; }
+  PD = { ...novo, cvid: novo.cvid || meu.cvid, cvt: Object.fromEntries(Object.entries(cvt).sort((a, b) => (b[1].w || 0) - (a[1].w || 0)).slice(0, 60)) };
+  if ((meu.tw || 0) > (novo.tw || 0)) { PD.turmas = meu.turmas; PD.tw = meu.tw; atrasada = true; }
+  if ((meu.cv?.v || 0) > (novo.cv?.v || 0)) { PD.cv = meu.cv; atrasada = true; }
+  if (atrasada) { sujo = true; salvar(); }
+  chegouPD();
+}
 // Conversas do mesmo personagem abertas na mesma página se avisam quando uma grava (o Perchance só manda a cópia nova junto com uma mensagem).
 // O aviso vai sem conteúdo nenhum; os dados só vão para quem responde com o código certo.
 const souEu = () => PD.cvid ? PD.cvid + "|" + semAcento(oc.character.name) : null;
@@ -130,7 +138,6 @@ function deOutra(d, quem) {
   else if (d.cvPede === eu) quem.postMessage({ cvToma: eu, PD: copia(PD) }, "*");
   else if (d.cvToma === eu && d.PD) receberPD(d.PD);
 }
-const pdNovo = () => Date.now() - pdQ < 3e5; // a cópia é recente o bastante para gravar por cima
 window.cvGuarda = cv => noPersonagem(d => { if (!(d.cv?.v > cv.v)) d.cv = cv; }); // o carregador usa para guardar uma versão nova do código
 const catalogo = () => copia(PD.catalogo) || [];
 const presentes = () => S.gente.filter(p => p.aqui !== false);
@@ -215,12 +222,12 @@ async function gravar() {
   const ouvir = tipo => { if (lido && !fim) fim = tipo; };
   ouvintes.add(ouvir);
   if (b) oc.thread.shortcutButtons = b.map((x, i) => i ? x : { ...x, cv: n });
-  const mp = mudPers.length; if (mp) oc.character.customData = copia(PD);
+  const mp = sujo; sujo = false; if (mp) oc.character.customData = copia(PD);
   oc.thread.customData = c;
   while (!fim && oc.thread.messages === ref && Date.now() - t0 < 6000) await espera(15);
   ouvintes.delete(ouvir);
-  if (fim === "lista" || oc.thread.messages !== ref) { falta = true; return; }
-  if (mp) { mudPers.splice(0, mp); avisarOutras(); }
+  if (fim === "lista" || oc.thread.messages !== ref) { falta = true; sujo ||= mp; return; }
+  if (mp) avisarOutras();
   if (b && botoesNovos === b) { // o Perchance desenha os botões como eram antes da gravação: uma segunda vez mostra os certos
     if (botoesVez === b) botoesNovos = botoesVez = null; else { botoesVez = b; falta = true; }
   }
