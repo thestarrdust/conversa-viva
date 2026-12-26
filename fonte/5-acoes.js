@@ -112,6 +112,7 @@ const ACOES = {
   cochichar(id) { S.seg = id && S.seg !== id ? id : null; return salvar(); },
   citar(id) { const m = id != null && oc.thread.messages.find(x => x.id === id), p = m && autorDe(m); S.cit = m ? { p: p?.id || null, n: bonito(m.name || nomePrincipal()), t: puro(m.content).slice(0, 110) } : null; return salvar(); },
   mandar(id) { S.mando = id && S.mando !== id ? id : null; if (S.mando) S.cit = null; return salvar(); },
+  ouvirfala(id) { const m = oc.thread.messages.find(x => x.id === id), p = m && autorDe(m); if (!p) return; if (somPreso()) return abrirPainel("som"); calar(); return dizerEmVoz(m.content, p, id)?.then(() => { if (vozErro) { S.dif = [vozErro.replace(/\.$/, "")]; salvar(); } }); },
   mais: () => { S.mais = !S.mais; },
   alguem: () => { S.seg = null; return rodada({}); },
   entre: () => { S.seg = null; return rodada({ entre: true, n: sorteia([3, 4, 4, 5]) }); },
@@ -277,7 +278,7 @@ async function chegouDela(m) {
   if (cfg("limpeza") && Date.now() - ultimoStream < 15000) mexeu = await limpar(m) || mexeu;
   S.horas[id] = agora();
   const texto = m.content, quem = autorDe(m);
-  depois(async () => { await salvar(); if (quem) falarVoz(texto, quem); if (!/<image>/i.test(texto)) extras(meu, id); });
+  depois(async () => { await salvar(); if (quem) falarVoz(texto, quem, id); if (!/<image>/i.test(texto)) extras(meu, id); });
   return mexeu;
 }
 async function limpar(m) {

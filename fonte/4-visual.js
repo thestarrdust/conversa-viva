@@ -56,6 +56,7 @@ function rodape() {
   const man = mandado();
   if (man) g.push(aviso(`Escreva na caixa o que <b>${esc(nomeB(man))}</b> vai falar e envie. Entre aspas, sai igualzinho.`, "mandar"));
   if (S.cit) g.push(aviso(`Sua próxima mensagem responde a <b>${esc(S.cit.n)}</b>: “${esc(S.cit.t.slice(0, 60))}${S.cit.t.length > 60 ? "…" : ""}”`, "citar"));
+  if (cfg("voz") && somPreso()) g.push(`<div style="margin-bottom:.5rem">${botao("cv('painel','som')", "liberar o som das vozes")}</div>`);
   if (S.dif?.length) g.push(`<div style="font-size:.76rem;opacity:.7;margin-bottom:.45rem">${S.dif.map(x => esc(x) + ".").join(" ")}</div>`);
   if (meu && ult?.author === "user" && cfg("quem") === "manual") g.push(`<div style="font-size:.78rem;opacity:.7;margin-bottom:.35rem">Quem responde?</div>`);
   // rostos
@@ -122,6 +123,7 @@ function desenhar(m) {
   const dentro = [], nota = "font-size:.74rem;opacity:.6;";
   if (so) dentro.push(`<span style="${nota}">${cfg("modo") === "cel" ? "no privado" : eu ? `só ${esc(com ? nomeB(com) : "essa pessoa")} ouviu` : "só você ouviu"}</span>`);
   if (cfg("reac") && !eu && perto && id != null && !S.falando) dentro.push(`<details><summary style="display:inline-block;list-style:none;cursor:pointer;${nota}padding:.1rem .3rem .1rem 0">responder</summary><span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:.1rem;padding:.2rem 0 .1rem">${botao(`cv('citar',${id})`, "citar na minha resposta", "background:#00000030;color:inherit;padding:.35rem .6rem;font-size:.76rem;margin-right:.25rem;")}${EMOJIS.map((e, i) => `<button onclick="cv('reagir',${id},${i})" style="border:0;background:transparent;cursor:pointer;font-size:1.05rem;padding:.15rem .22rem;margin:0">${e}</button>`).join("")}</span></details>`);
+  if (!eu && perto && id != null && p && !S.falando && (cfg("voz") || temVoz(p))) dentro.push(`<button onclick="cv('ouvirfala',${id})" style="border:0;background:transparent;color:inherit;margin:0;cursor:pointer;font-family:sans-serif;${nota}padding:.1rem .3rem .1rem 0">ouvir</button>`);
   if (hora) dentro.push(hora);
   const pe = dentro.length ? `<div style="display:flex;flex-wrap:wrap;gap:0 .7rem;align-items:baseline;margin-top:-.7em;line-height:1.3">${dentro.join("")}</div>` : ""; // a margem compensa o espaço que o parágrafo de cima deixa
   let c = `<div style="direction:ltr;width:fit-content;max-width:96%;${eu ? "margin-left:auto;" : ""}${so ? `border:1px dashed ${t.cor};` : ""}background:${eu ? t.eu : t.el};color:${eu ? t.euT : t.elT};border-radius:${eu ? "14px 4px 14px 14px" : "4px 14px 14px 14px"};padding:.45rem .75rem;overflow-wrap:anywhere">\n\n${txt || "…"}\n\n${pe}</div>`;

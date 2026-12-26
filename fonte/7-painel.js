@@ -4,7 +4,7 @@ let raiz = null, aba = "pessoas", rasc = null, novaP = { nome: "", desc: "" }, t
 const h = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const ABAS = { pessoas: "Pessoas", cena: "Cena", memoria: "Memória", ajustes: "Ajustes", ajuda: "Ajuda" };
 function abrirPainel(a) {
-  if (a && (ABAS[a] || a === "foto")) aba = a; else if (aba === "foto") aba = "pessoas";
+  if (a && (ABAS[a] || a === "foto" || a === "som")) aba = a; else if (!ABAS[aba]) aba = "pessoas";
   if (!raiz) montarPainel();
   rasc = novoRasc(); pintar(); raiz.scrollTop = 0; oc.window.show({ width: 390 }); S.pa = 1;
 }
@@ -52,7 +52,7 @@ ${p.semFicha ? `<p class="m" style="margin-top:.6rem">Ainda não sei quem é ${h
 <label class="c">Vida própria: o que quer, do que tem medo e o que esconde<textarea data-a="vida" data-id="${p.id}" style="min-height:5rem" placeholder="Quer: …&#10;Teme: …&#10;Esconde: …">${h(vidaDe(p))}</textarea></label><div class="r"><button data-a="criarvida" data-id="${p.id}" ${trabalhando ? "disabled" : ""}>${trabalhando === "vida" + p.id ? "Escrevendo…" : "Criar com a IA"}</button></div>
 ${S.gente.filter(q => q !== p && !q.semFicha).map(q => `<label class="c">O que sente por ${h(nomeB(q))}<input type="text" data-a="rel" data-id="${p.id}>${q.id}" value="${h(relDe(p, q))}" maxlength="100"></label>`).join("")}
 <label class="c">Quanto gosta de você: <span id="af${p.id}">${p.af ?? 50}</span><input type="range" min="0" max="100" value="${p.af ?? 50}" data-a="af" data-id="${p.id}" data-o="#af${p.id}"></label>
-<label class="c">Tom de voz (grave ↔ agudo)<input type="range" min="0.3" max="1.8" step="0.05" value="${p.tom ?? 1}" data-a="tom" data-id="${p.id}"></label>
+<label class="c">Tom de voz (grave ↔ agudo)<input type="range" min="0.3" max="1.8" step="0.05" value="${p.tom ?? 1}" data-a="tom" data-id="${p.id}"></label>${partesVoz(p)}
 <div class="r"><button data-a="foto" data-id="${p.id}">Trocar foto</button><button data-a="ouvir" data-id="${p.id}">Ouvir a voz</button>${p.id === "m" ? "" : `<button class="x" data-a="tirar" data-id="${p.id}">Tirar da conversa</button>`}</div></details></div>`;
     }).join("");
     const ja = new Set(S.gente.map(p => semAcento(nomeDe(p)))), cat = catalogo().filter(x => !ja.has(semAcento(x.nome)));
@@ -88,7 +88,7 @@ ${l.length ? `<details data-d="tirarconversa" ${abertos.has("tirarconversa") ? "
     return `<div class="k"><h3>Quem responde em grupo</h3>${opcoes({ auto: "Quem fizer sentido", manual: "Só quem eu tocar", perchance: "Jeito original" }, "quem", cfg("quem"))}<p class="m" style="margin-top:.6rem">${{ auto: "Você fala e uma ou mais pessoas respondem sozinhas. Se citar um nome, essa pessoa responde primeiro.", manual: "Depois da sua mensagem ninguém fala até você tocar em alguém.", perchance: "A personagem principal responde sempre; as outras, só pelos botões." }[cfg("quem")]}</p><label class="c">Até quantas falas por vez: <span id="nf">${cfg("falas")}</span><input type="range" min="1" max="4" value="${cfg("falas")}" data-a="falas" data-o="#nf"></label></div>
 <div class="k"><h3>Aparência</h3>${opcoes(Object.fromEntries(Object.entries(TEMAS).map(([k, v]) => [k, v.nome])), "tema", cfg("tema"))}<div style="margin-top:.6rem">${liga("fundo", "Cenário desenhado no fundo")}${liga("anima", "Cenário com movimento", "Desligue se o celular esquentar ou ficar lento.")}${liga("hora", "Mostrar a hora nas mensagens")}</div></div>
 <div class="k"><h3>Vida própria</h3>${liga("humor", "Humor, afeto e relações", "O que acontece muda como cada pessoa se sente com você e com os outros.")}${liga("volta", "O que ficou em aberto volta depois", "Promessa, briga ou mentira pode ter consequência mais tarde.")}${liga("sug", "Ideias do que dizer")}${liga("reac", "Reações com emoji")}${liga("cenaAuto", "Cenário acompanha a história", "Se vocês forem para o bar, o fundo muda sozinho.")}${liga("presenca", "Quem se despede vai embora", "Dá para chamar de volta com um toque.")}${liga("silencio", "Puxar assunto no silêncio", "Se ninguém falar por um minuto e meio, alguém fala.")}${liga("limpeza", "Corrigir falas estranhas", "Tira frases de robô e falas de uma pessoa no lugar de outra.")}</div>
-<div class="k"><h3>Som</h3>${liga("voz", "Ler as falas em voz alta", "Usa a voz do seu aparelho. Depois de recarregar a página, abra este painel e toque aqui de novo.")}${liga("som", "Som ambiente", "Chuva, mar, vento, gente conversando… feito no aparelho, sem baixar nada.")}<label class="c">Volume do ambiente<input type="range" min="0" max="1" step="0.05" value="${S.cfg.vol ?? .35}" data-a="vol"></label></div>
+<div class="k"><h3>Som</h3>${liga("voz", "Ler as falas em voz alta", "Quem não tem voz própria usa a do aparelho. Depois de recarregar a página, toque em liberar o som, na conversa.")}${PD.fk ? `<p class="m">Vozes próprias: chave guardada. Escolha a voz de cada um na aba Pessoas, em Editar.</p><div class="r"><button class="x" data-a="tirarchavevoz">Tirar a chave</button></div>` : `<details data-d="chavevoz" ${abertos.has("chavevoz") ? "open" : ""}><summary>Vozes próprias (clonadas)</summary><p class="m">O Fish Audio imita uma voz a partir de um áudio curto. Crie uma conta grátis em fish.audio, faça uma chave de API e cole aqui. A chave vale para as conversas deste personagem e vai junto se você exportar o save.</p><label class="c">Chave do Fish Audio<input type="password" id="chavef" autocomplete="off" placeholder="Cole a chave"></label><div class="r"><button data-a="guardarchavevoz">Guardar chave</button></div></details>`}${liga("som", "Som ambiente", "Chuva, mar, vento, gente conversando… feito no aparelho, sem baixar nada.")}<label class="c">Volume do ambiente<input type="range" min="0" max="1" step="0.05" value="${S.cfg.vol ?? .35}" data-a="vol"></label></div>
 <div class="k"><h3>Economizar internet</h3><p class="m">Humor e ideias usam uma consulta extra à IA depois de cada resposta (alguns KB). Desligar deixa tudo mais rápido também.</p><div class="r"><button data-a="economia">Desligar extras</button><button data-a="padrao">Voltar ao padrão</button></div></div>
 <div class="k"><h3>Atualização</h3><p class="m" style="margin:0">Versão ${VERSAO}. ${window.cvNova > VERSAO ? "Uma versão nova já foi baixada: recarregue a página para usar." : "O código procura versão nova sozinho quando você abre a conversa."}</p></div>`;
   },
@@ -100,6 +100,7 @@ ${l.length ? `<details data-d="tirarconversa" ${abertos.has("tirarconversa") ? "
 <div class="k"><h3>Vida própria</h3><p>Se quiser, na aba Pessoas, em <b>Editar</b>, dá para escrever o que cada um quer, teme e esconde. Fica vazio até você preencher. Ali também dá para mudar o que um sente pelo outro.</p></div>
 <div class="k"><h3>Escolher o que alguém vai falar</h3><p>Toque em <b>escolher o que alguém vai falar</b>, escolha a pessoa, escreva na caixa e envie. Ela diz isso do jeito dela, e o seu pedido não aparece na conversa. Se você escrever “entre aspas”, sai exatamente igual.</p></div>
 <div class="k"><h3>Mandar foto</h3><p>Toque em <b>mandar foto</b>, escolha a imagem e diga o que aparece nela. Com uma chave gratuita do Google, a IA olha a foto e escreve isso sozinha: o passo a passo está na mesma tela.</p></div>
+<div class="k"><h3>Vozes</h3><p>Em Ajustes, ligue <b>Ler as falas em voz alta</b>. Para uma voz sua, coloque a chave do Fish Audio ali mesmo e depois, em Pessoas > Editar, escolha o áudio de cada um. O botão <b>ouvir</b>, na fala, repete.</p></div>
 <div class="k"><h3>Em “mais”, na conversa</h3><p>Deixar conversarem entre si, cochichar com alguém, puxar assunto, fazer acontecer algo, mudar de lugar, passar o tempo, refazer ou mudar a última fala.</p></div>
 <div class="k"><h3>Dirigir a cena</h3><p>Termine a mensagem com uma orientação entre colchetes. Ninguém ouve, mas quem falar vai seguir. Ex.: <b>oi, sumida [ela está fingindo que não me viu]</b>. Também dá para mandar só os colchetes e tocar num nome.</p></div>
 <div class="k"><h3>Comandos</h3><p class="m">/cena praia, /evento, /conversem, /lembrar a Ana odeia coentro, /sai Ana, /chega Ana, /resumo, /painel</p></div>`,
@@ -144,6 +145,19 @@ const reduzida = url => new Promise((ok, no) => {
   i.onload = () => { let lado = 512, q = .7, u = ""; for (let t = 0; t < 6; t++) { const k = Math.min(1, lado / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); u = c.toDataURL("image/webp", q); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", q); if (u.length < 34000) break; lado *= .85; q -= .07; } ok(u); };
   i.src = url;
 });
+TELAS.som = () => `<div class="k"><h3>Liberar o som</h3><p>O navegador só deixa as vozes tocarem depois de um toque aqui dentro. Precisa uma vez a cada vez que a página abre.</p><div class="r"><button class="ok" data-a="fechar">Liberar e voltar</button></div></div>`;
+// a parte da voz no cartão de cada pessoa
+let vozNova = {};
+const partesVoz = p => {
+  const v = vozDe(p), n = vozNova[p.id] || {}, id = p.id; if (!PD.fk) return `<p class="m" style="margin:.8rem 0 0">Para usar uma voz sua, coloque antes a chave em Ajustes, na parte Vozes.</p>`;
+  if (v) return `<p class="m" style="margin:.8rem 0 0">Voz própria: ligada (${v.id ? "voz do Fish Audio" : "sua amostra"}).</p>${vozErro ? `<p class="m">${h(vozErro)}</p>` : ""}<div class="r"><button class="x" data-a="tirarvoz" data-id="${id}">Tirar esta voz</button></div>`;
+  return `<details data-d="voz${id}" ${abertos.has("voz" + id) ? "open" : ""}><summary>Colocar uma voz sua</summary>
+<div class="r"><button data-a="amostravoz" data-id="${id}" ${trabalhando ? "disabled" : ""}>${trabalhando === "voz" + id ? "Preparando…" : n.a ? "Trocar áudio" : "Escolher áudio"}</button></div><small>${n.a ? "Áudio pronto. Agora escreva o que é falado nele." : "De 10 a 20 segundos, uma pessoa só falando, sem música nem barulho. Pode ser um áudio do gravador."}</small>
+<label class="c">O que é falado no áudio, palavra por palavra<textarea id="vt${id}" style="min-height:4rem">${h(n.t || "")}</textarea></label>
+<label class="c">Ou o código de uma voz do Fish Audio<input type="text" id="vi${id}" value="${h(n.id || "")}" placeholder="Opcional"></label>
+<div class="r"><button class="ok" data-a="guardarvoz" data-id="${id}">Guardar voz</button></div><small>Use só a sua voz ou a de quem deixou. O áudio vai para o Fish Audio a cada fala.</small></details>`;
+};
+const lerVoz = id => { const n = vozNova[id] ||= {}; const t = raiz.querySelector("#vt" + id), i = raiz.querySelector("#vi" + id); if (t) n.t = t.value.trim(); if (i) n.id = i.value.trim(); return n; };
 TELAS.foto = () => `<div class="k"><h3>Mandar uma foto</h3>${fotoNova.u ? `<img src="${fotoNova.u}" alt="" style="display:block;max-width:100%;max-height:300px;border-radius:8px;margin:.3rem 0 .6rem">` : ""}<div class="r"><button data-a="escolherfoto">${fotoNova.u ? "Trocar foto" : "Escolher foto"}</button></div>
 <label class="c">O que aparece na foto<textarea id="fotod" style="min-height:6rem" placeholder="${olhando ? "Olhando a foto…" : "Ex.: eu na praia com um cachorro caramelo no colo"}">${h(fotoNova.d)}</textarea></label><small>${avisoFoto ? h(avisoFoto) : PD.gk ? "A IA preenche sozinha quando você escolhe a foto. Você pode corrigir antes de mandar." : "Sem a chave abaixo, as pessoas só sabem o que você escrever aqui."}</small>${PD.gk && fotoNova.u && !olhando ? `<div class="r"><button data-a="olhardenovo">Olhar de novo</button></div>` : ""}
 <label class="c">Sua mensagem junto (opcional)<input type="text" id="fotol" value="${h(fotoNova.l)}" placeholder="Ex.: olha quem eu achei"></label></div>
@@ -190,6 +204,18 @@ const CLIQUES = {
     const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
     i.onchange = () => { const r = new FileReader(); r.onload = () => reduzida(r.result).then(u => { lerFoto(); if (fotoNova.u) fotoNova.d = ""; fotoNova.u = u; avisoFoto = ""; pintar(); olhar(); }).catch(() => avisar("Não consegui abrir essa imagem")); if (i.files[0]) r.readAsDataURL(i.files[0]); }; i.click();
   },
+  guardarchavevoz: () => { const k = raiz.querySelector("#chavef").value.trim(); if (k.length < 16) return avisar("Essa chave parece incompleta"); noPersonagem(d => { d.fk = k; d.vw = Date.now(); }); vozErro = ""; pintar(); avisar("Chave guardada"); },
+  tirarchavevoz: () => { noPersonagem(d => { delete d.fk; d.vw = Date.now(); }); pintar(); avisar("Chave tirada"); },
+  amostravoz: (v, id) => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "audio/*,.ogg,.opus,.m4a";
+    i.onchange = async () => { if (!i.files[0]) return; const n = lerVoz(id); trabalhando = "voz" + id; pintar(); let e = ""; try { n.a = await amostra(i.files[0]); } catch (x) { e = /segundos|navegador/.test(x.message) ? x.message : "Não consegui abrir esse áudio."; } lerVoz(id); trabalhando = ""; pintar(); if (e) avisar(e); }; i.click();
+  },
+  guardarvoz: (v, id) => {
+    const n = lerVoz(id), p = pessoa(id), cod = n.id.match(/[a-f0-9]{32}/i)?.[0]; if (n.id && !cod) return avisar("Esse código de voz parece incompleto");
+    if (!cod && !n.a) return avisar("Escolha o áudio primeiro"); if (!cod && n.t.length < 15) return avisar("Escreva o que é falado no áudio");
+    const x = cod ? { id: cod } : { a: n.a, t: n.t.slice(0, 600) }, k = chaveVoz(p); noPersonagem(d => { d.vozes = { ...d.vozes, [k]: x }; d.vw = Date.now(); }); delete vozNova[id]; vozErro = ""; pintar(); avisar("Voz guardada"); CLIQUES.ouvir(0, id);
+  },
+  tirarvoz: (v, id) => { const k = chaveVoz(pessoa(id)); noPersonagem(d => { d.vozes = { ...d.vozes }; delete d.vozes[k]; d.vw = Date.now(); }); vozErro = ""; pintar(); },
   olhardenovo: () => { lerFoto(); fotoNova.d = ""; pintar(); olhar(); },
   guardarchave: () => { const k = raiz.querySelector("#chaveg").value.trim(); if (k.length < 20) return avisar("Essa chave parece incompleta"); lerFoto(); noPersonagem(d => { d.gk = k; d.gw = Date.now(); }); pintar(); avisar("Chave guardada"); olhar(); },
   tirarchave: () => { lerFoto(); noPersonagem(d => { delete d.gk; d.gw = Date.now(); }); avisoFoto = ""; pintar(); avisar("Chave tirada"); },
@@ -210,7 +236,7 @@ const CLIQUES = {
   },
   tirar: (v, id, b) => { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Tocar de novo para tirar"; return; } const p = pessoa(id); S.gente = S.gente.filter(x => x.id !== id); noRasc(id); if (p?.real) S.fora = [...(S.fora || []), p.real]; guardar(); botoes(); },
   foto: (v, id) => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.onchange = () => { const r = new FileReader(); r.onload = () => miniatura(r.result).then(u => { const p = pessoa(id); p.foto = u; delete p.semFoto; guardar(); }).catch(() => avisar("Não consegui abrir essa imagem")); if (i.files[0]) r.readAsDataURL(i.files[0]); }; i.click(); },
-  ouvir: (v, id) => { const a = S.cfg.voz; S.cfg.voz = true; falarVoz(`Oi, eu sou ${nomeB(pessoa(id))}. Tudo bem com você?`, pessoa(id)); S.cfg.voz = a; },
+  ouvir: (v, id) => { calar(); dizerEmVoz(`Oi, eu sou ${nomeB(pessoa(id))}. Tudo bem com você?`, pessoa(id))?.then(() => { if (vozErro) avisar(vozErro); }); },
   rquem: v => { rasc.quem = rasc.quem.includes(v) ? rasc.quem.filter(x => x !== v) : [...rasc.quem, v]; pintar(); },
   salvarturma: () => {
     const n = raiz.querySelector("#turma").value.trim(); if (!n) return avisar("Dê um nome para a turma"); if (!rasc.quem.length) return avisar("Escolha quem faz parte");
@@ -254,7 +280,7 @@ const MUDOU = {
   rtexto: v => { rasc.lugar = v.trim(); pintar(); }, rextra: v => { rasc.extra = v.trim(); }, memoria: v => { S.memoria = v.trim(); salvar(); avisar("Memória guardada"); },
   falas: v => { S.cfg.falas = +v; salvar(); }, vol: v => { S.cfg.vol = +v; salvar(); if (tocando) tocando.g.gain.value = +v; },
   cfg: (v, k) => {
-    S.cfg[k] = v; if (k === "som") tocarSom(); if (k === "voz") v ? CLIQUES.ouvir(0, "m") : window.speechSynthesis?.cancel(); if (k === "fundo" || k === "anima") mudarCena({}, true); salvar();
+    S.cfg[k] = v; if (k === "som") tocarSom(); if (k === "voz") v ? CLIQUES.ouvir(0, "m") : calar(); if (k === "fundo" || k === "anima") mudarCena({}, true); salvar();
   },
 };
 

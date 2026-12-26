@@ -241,7 +241,7 @@ async function inserir(f, so, ped) { // ped = o que você pediu para a pessoa fa
   if (f.p.id !== "m") m.name = nomeDe(f.p);
   const ok = await mudar(l => { l.push(m); }, l => l.some(x => x.customData?.cv === u));
   const x = (Array.isArray(ok) ? ok : oc.thread.messages).find(x => x.customData?.cv === u && x.id != null);
-  if (x) { S.horas[x.id] = agora(); falarVoz(f.t, f.p); return x.id; }
+  if (x) { S.horas[x.id] = agora(); falarVoz(f.t, f.p, x.id); return x.id; }
   return ok ? 0 : null;
 }
 async function rodada(op = {}) {
@@ -274,7 +274,7 @@ async function rodada(op = {}) {
   await salvar();
   extras(meu, id, false, novas);
 }
-function parar() { turno++; S.falando = null; salvar(); }
+function parar() { calar(); turno++; S.falando = null; salvar(); }
 
 /* ================= depois da rodada: humor, afeto, relações, pendências, lembranças e sugestões ================= */
 const EMOJIS = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
