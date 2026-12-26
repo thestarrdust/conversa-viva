@@ -23,7 +23,7 @@ const PADRAO = {
   limpeza: true,     // corta falas de outra pessoa e frases de robô
 };
 
-const VERSAO = 9;
+const VERSAO = 10;
 
 /* ================= relógio =================
    Este código roda num quadro escondido da página, e o navegador atrasa os relógios de quadros escondidos para uma volta
@@ -124,6 +124,7 @@ function receberPD(novo) {
   for (const [k, v] of Object.entries(meu.cvt || {})) if (!cvt[k] || (v.w || 0) > (cvt[k].w || 0)) { cvt[k] = v; atrasada = true; }
   PD = { ...novo, cvt: Object.fromEntries(Object.entries(cvt).sort((a, b) => (b[1].w || 0) - (a[1].w || 0)).slice(0, 60)) };
   if ((meu.tw || 0) > (novo.tw || 0)) { PD.turmas = meu.turmas; PD.tw = meu.tw; atrasada = true; }
+  if ((meu.gw || 0) > (novo.gw || 0)) { PD.gk = meu.gk; PD.gw = meu.gw; atrasada = true; }
   if ((meu.cv?.v || 0) > (novo.cv?.v || 0)) { PD.cv = meu.cv; atrasada = true; }
   if (atrasada) { sujo = true; salvar(); }
   chegouPD();

@@ -99,7 +99,7 @@ ${l.length ? `<details data-d="tirarconversa" ${abertos.has("tirarconversa") ? "
 <div class="k"><h3>A mesma história em várias conversas</h3><p>Na aba Memória, marque quais conversas são da mesma história. O que acontece numa vale nas outras, e quem não estava continua sem saber.</p></div>
 <div class="k"><h3>Vida própria</h3><p>Se quiser, na aba Pessoas, em <b>Editar</b>, dá para escrever o que cada um quer, teme e esconde. Fica vazio até você preencher. Ali também dá para mudar o que um sente pelo outro.</p></div>
 <div class="k"><h3>Escolher o que alguém vai falar</h3><p>Toque em <b>escolher o que alguém vai falar</b>, escolha a pessoa, escreva na caixa e envie. Ela diz isso do jeito dela, e o seu pedido não aparece na conversa. Se você escrever “entre aspas”, sai exatamente igual.</p></div>
-<div class="k"><h3>Mandar foto</h3><p>Toque em <b>mandar foto</b>, escolha a imagem e descreva o que aparece nela. As pessoas não enxergam a foto, só o que você descrever.</p></div>
+<div class="k"><h3>Mandar foto</h3><p>Toque em <b>mandar foto</b>, escolha a imagem e diga o que aparece nela. Com uma chave gratuita do Google, a IA olha a foto e escreve isso sozinha: o passo a passo está na mesma tela.</p></div>
 <div class="k"><h3>Em “mais”, na conversa</h3><p>Deixar conversarem entre si, cochichar com alguém, puxar assunto, fazer acontecer algo, mudar de lugar, passar o tempo, refazer ou mudar a última fala.</p></div>
 <div class="k"><h3>Dirigir a cena</h3><p>Termine a mensagem com uma orientação entre colchetes. Ninguém ouve, mas quem falar vai seguir. Ex.: <b>oi, sumida [ela está fingindo que não me viu]</b>. Também dá para mandar só os colchetes e tocar num nome.</p></div>
 <div class="k"><h3>Comandos</h3><p class="m">/cena praia, /evento, /conversem, /lembrar a Ana odeia coentro, /sai Ana, /chega Ana, /resumo, /painel</p></div>`,
@@ -113,16 +113,42 @@ const pessoa = id => S.gente.find(p => p.id === id);
 const guardar = () => { salvar(); pintar(); };
 // foto para a conversa: pequena o bastante para não pesar no save
 let fotoNova = { u: "", d: "", l: "" };
+// quem enxerga a foto: a IA do Google, com a chave gratuita que você colocou. A do Perchance só lê texto.
+// (vai por XMLHttpRequest porque o fetch desta página passa por um intermediário do Perchance, que não deve ver a sua chave)
+const VISAO = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
+const pedirGoogle = (modelo, corpo) => new Promise(ok => {
+  const x = new XMLHttpRequest(); x.open("POST", `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`); x.timeout = 40000;
+  x.setRequestHeader("content-type", "application/json"); x.setRequestHeader("x-goog-api-key", PD.gk);
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* resposta estranha */ } ok({ s: x.status, j }); }; x.onerror = x.ontimeout = () => ok({ s: 0, j: {} }); x.send(JSON.stringify(corpo));
+});
+async function enxergar(u) { // devolve { t: descrição } ou { e: o que deu errado }
+  const [, tipo, dado] = u.match(/^data:([^;]+);base64,(.+)$/) || []; if (!dado) return { e: "Não consegui ler a foto." };
+  const corpo = { contents: [{ parts: [{ inline_data: { mime_type: tipo, data: dado } }, { text: "Descreva em português do Brasil o que aparece nesta foto, para quem não está vendo: pessoas (roupa, expressão, o que fazem), objetos, lugar e clima. Se houver texto escrito, copie o principal. No máximo 45 palavras, uma frase corrida, sem opinião, sem dizer quem é a pessoa e sem começar com “a foto mostra”." }] }] };
+  let s = 0;
+  for (const m of VISAO) {
+    const r = await pedirGoogle(m, corpo); s = r.s;
+    const t = (r.j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join(" ").replace(/\s+/g, " ").trim(); if (t) return { t: t.slice(0, 300) };
+    if (s === 200) return { e: "O Google não quis descrever esta foto. Escreva você mesmo." };
+    if (s === 0 || s === 401 || s === 403 || (s === 400 && /api key/i.test(r.j.error?.message || ""))) break;
+  }
+  return { e: s === 0 ? "Sem conexão com o Google. Tente de novo ou escreva você mesmo." : s === 429 ? "O limite gratuito do Google acabou por agora. Escreva você mesmo desta vez." : s === 400 || s === 401 || s === 403 ? "O Google não aceitou a chave. Confira se copiou inteira." : "O Google não respondeu. Tente de novo ou escreva você mesmo." };
+}
+let olhando = null, avisoFoto = "";
+function olhar() {
+  const u = fotoNova.u; if (!u || !PD.gk) return; avisoFoto = "";
+  const p = olhando = enxergar(u).then(r => { if (olhando !== p) return; olhando = null; lerFoto(); if (r.t) { if (!fotoNova.d.trim()) fotoNova.d = r.t; } else avisoFoto = r.e; if (aba === "foto" && S.pa) pintar(); }); lerFoto(); pintar();
+}
 const lerFoto = () => { for (const k of ["d", "l"]) { const e = raiz.querySelector("#foto" + k); if (e) fotoNova[k] = e.value; } };
 const reduzida = url => new Promise((ok, no) => {
   const i = new Image(); i.onerror = no;
-  i.onload = () => { let lado = 640, q = .72, u = ""; for (let t = 0; t < 6; t++) { const k = Math.min(1, lado / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); u = c.toDataURL("image/webp", q); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", q); if (u.length < 60000) break; lado *= .85; q -= .07; } ok(u); };
+  i.onload = () => { let lado = 512, q = .7, u = ""; for (let t = 0; t < 6; t++) { const k = Math.min(1, lado / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); u = c.toDataURL("image/webp", q); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", q); if (u.length < 34000) break; lado *= .85; q -= .07; } ok(u); };
   i.src = url;
 });
 TELAS.foto = () => `<div class="k"><h3>Mandar uma foto</h3>${fotoNova.u ? `<img src="${fotoNova.u}" alt="" style="display:block;max-width:100%;max-height:300px;border-radius:8px;margin:.3rem 0 .6rem">` : ""}<div class="r"><button data-a="escolherfoto">${fotoNova.u ? "Trocar foto" : "Escolher foto"}</button></div>
-<label class="c">O que aparece na foto<textarea id="fotod" style="min-height:4.5rem" placeholder="Ex.: eu na praia com um cachorro caramelo no colo">${h(fotoNova.d)}</textarea></label><small>A IA do Perchance não enxerga imagens. As pessoas só sabem o que você descrever aqui.</small>
+<label class="c">O que aparece na foto<textarea id="fotod" style="min-height:6rem" placeholder="${olhando ? "Olhando a foto…" : "Ex.: eu na praia com um cachorro caramelo no colo"}">${h(fotoNova.d)}</textarea></label><small>${avisoFoto ? h(avisoFoto) : PD.gk ? "A IA preenche sozinha quando você escolhe a foto. Você pode corrigir antes de mandar." : "Sem a chave abaixo, as pessoas só sabem o que você escrever aqui."}</small>${PD.gk && fotoNova.u && !olhando ? `<div class="r"><button data-a="olhardenovo">Olhar de novo</button></div>` : ""}
 <label class="c">Sua mensagem junto (opcional)<input type="text" id="fotol" value="${h(fotoNova.l)}" placeholder="Ex.: olha quem eu achei"></label></div>
-<p class="m">A foto fica guardada só na conversa, neste aparelho, e vai junto quando você exportar o save.</p>
+${PD.gk ? `<details class="k" data-d="chave" ${abertos.has("chave") ? "open" : ""}><summary>IA que enxerga a foto: ligada</summary><p class="m">A foto vai para o Google só na hora de descrever. A chave fica neste personagem e vai junto se você exportar o save.</p><div class="r"><button class="x" data-a="tirarchave">Tirar a chave</button></div></details>` : `<div class="k"><h3>Deixar a IA enxergar a foto</h3><p class="m">A IA do Perchance só lê texto. Com uma chave gratuita do Google, outra IA olha a foto e escreve a descrição para você. Crie a chave em aistudio.google.com/apikey e cole aqui.</p><label class="c">Chave do Google<input type="password" id="chaveg" autocomplete="off" placeholder="Cole a chave"></label><div class="r"><button data-a="guardarchave">Guardar chave</button></div><small>No plano gratuito, o Google pode usar as fotos para melhorar os produtos dele. Não mande documento nem foto íntima. A chave vale para as conversas deste personagem e vai junto se você exportar o save.</small></div>`}
+<p class="m">A foto fica guardada na conversa e vai junto quando você exportar o save.</p>
 <div class="fim"><button class="ok" data-a="mandarfoto" ${fotoNova.u ? "" : "disabled"}>Mandar foto</button></div>`;
 function miniatura(url, lado = 96) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"), s = Math.min(i.width, i.height); c.width = c.height = lado; c.getContext("2d").drawImage(i, (i.width - s) / 2, Math.max(0, (i.height - s) / 4), s, s, 0, 0, lado, lado); let u = c.toDataURL("image/webp", .75); if (!u.startsWith("data:image/webp")) u = c.toDataURL("image/jpeg", .75); ok(u); }; i.onerror = no; i.src = url; }); }
 const separarVida = p => { const d = (p.id !== "m" && p.desc) || "", k = d.search(RE_VIDA); if (k >= 0) { p.vida = d.slice(k).trim().replace(/^vida pr[oó]pria\s*:\s*/i, ""); p.desc = d.slice(0, k).trim(); } return p; };
@@ -162,10 +188,14 @@ async function comecarCena() {
 const CLIQUES = {
   escolherfoto: () => {
     const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
-    i.onchange = () => { const r = new FileReader(); r.onload = () => reduzida(r.result).then(u => { lerFoto(); fotoNova.u = u; pintar(); }).catch(() => avisar("Não consegui abrir essa imagem")); if (i.files[0]) r.readAsDataURL(i.files[0]); }; i.click();
+    i.onchange = () => { const r = new FileReader(); r.onload = () => reduzida(r.result).then(u => { lerFoto(); if (fotoNova.u) fotoNova.d = ""; fotoNova.u = u; avisoFoto = ""; pintar(); olhar(); }).catch(() => avisar("Não consegui abrir essa imagem")); if (i.files[0]) r.readAsDataURL(i.files[0]); }; i.click();
   },
-  mandarfoto: () => {
-    lerFoto(); const { u, d, l } = fotoNova; if (!u) return;
+  olhardenovo: () => { lerFoto(); fotoNova.d = ""; pintar(); olhar(); },
+  guardarchave: () => { const k = raiz.querySelector("#chaveg").value.trim(); if (k.length < 20) return avisar("Essa chave parece incompleta"); lerFoto(); noPersonagem(d => { d.gk = k; d.gw = Date.now(); }); pintar(); avisar("Chave guardada"); olhar(); },
+  tirarchave: () => { lerFoto(); noPersonagem(d => { delete d.gk; d.gw = Date.now(); }); avisoFoto = ""; pintar(); avisar("Chave tirada"); },
+  async mandarfoto() {
+    lerFoto(); if (olhando && !fotoNova.d.trim()) { avisar("Olhando a foto…"); await olhando; lerFoto(); if (!fotoNova.d.trim()) return; }
+    const { u, d, l } = fotoNova; if (!u) return;
     const x = d.replace(/[()\[\]\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 300); fotoNova = { u: "", d: "", l: "" }; fecharPainel(); S.mando = null;
     return dizer(`(${cfg("modo") === "cel" ? "mandou" : "mostrou"} uma foto${x ? `: ${x}` : ""})${l.trim() ? "\n" + l.trim() : ""}`, u);
   },
