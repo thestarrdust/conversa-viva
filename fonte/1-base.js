@@ -23,7 +23,7 @@ const PADRAO = {
   limpeza: true,     // corta falas de outra pessoa e frases de robô
 };
 
-const VERSAO = 13;
+const VERSAO = 14;
 
 /* ================= relógio =================
    Este código roda num quadro escondido da página, e o navegador atrasa os relógios de quadros escondidos para uma volta
@@ -100,7 +100,7 @@ function acompanharCopia() {
   return true;
 }
 const eraCopia = acompanharCopia();
-const cfg = k => S.cfg[k] ?? PADRAO[k];
+const cfg = k => (k === "voz" ? PD.vl : null) ?? S.cfg[k] ?? PADRAO[k]; // “ler em voz alta” vale para todas as conversas
 let iniciou = false;
 
 const nomePrincipal = () => oc.thread.character.name || oc.character.name || "Personagem";
@@ -119,14 +119,46 @@ const fichaEu = () => trocar(oc.thread.userCharacter.roleInstruction || oc.chara
 // então as cópias são juntadas: em cada item vale a anotação mais nova (w = quando foi anotada).
 let PD = copia(oc.character.customData) || {}, sujo = false;
 const semGoogle = () => { if ("gk" in PD || "gw" in PD) { delete PD.gk; delete PD.gw; sujo = true; } }; semGoogle(); // chave que as versões 10 a 12 usavam
-const noPersonagem = f => { f(PD); sujo = true; return salvar(); };
+const noPersonagem = f => { const a = deTodos(PD); f(PD); sujo = true; if (deTodos(PD) !== a) paraTodas({ cvT: "mudou" }); return salvar(); };
+/* Chaves, vozes e “ler em voz alta” valem para todos os personagens. O Perchance não tem um lugar comum para guardar isso, então
+   as conversas abertas na mesma página passam de uma para a outra, e cada personagem fica com a sua cópia.
+   sg = senha sorteada que os personagens do mesmo grupo dividem (só recebe quem prova que a tem, sem mandá-la); sg 0 = desligado.
+   ab = até quando um personagem que ainda não tem a senha pode entrar no grupo. */
+const deTodos = d => JSON.stringify([d.ok, d.ow, d.fk, d.vw, d.vl, d.lw, d.vozes, d.sg]);
+const abrirGrupo = d => { if (d.sg !== 0) { d.sg ||= Array.from(crypto.getRandomValues(new Uint32Array(5)), n => n.toString(36)).join(""); d.ab = Date.now() + 7 * 864e5; } };
+const aberto = () => (PD.ab || 0) > Date.now();
+function juntarTodos(d, o) { // põe em d o que o tem de mais novo
+  if ((o.ow || 0) > (d.ow || 0)) { d.ok = o.ok; d.ow = o.ow; } if ((o.vw || 0) > (d.vw || 0)) { d.fk = o.fk; d.vw = o.vw; } if ((o.lw || 0) > (d.lw || 0)) { d.vl = o.vl; d.lw = o.lw; }
+  for (const [k, v] of Object.entries(o.vozes || {})) if (v && (!d.vozes?.[k] || (v.w || 0) > (d.vozes[k].w || 0))) d.vozes = { ...d.vozes, [k]: v };
+}
+function prova(n) { // resumo da senha com um número sorteado por quem pergunta
+  const s = PD.sg + "|" + n + "|" + PD.sg; let a = 0xdeadbeef, b = 0x41c6ce57; for (let r = 0; r < 3; r++) for (const c of s) { a = Math.imul(a ^ c.charCodeAt(0), 2654435761); b = Math.imul(b ^ c.charCodeAt(0) + r, 1597334677); a ^= b >>> 13; b ^= a >>> 16; } return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+const perguntei = new Map(); // janela -> número que mandei para ela
+const paraTodas = m => { try { for (let i = 0; i < parent.length; i++) if (parent[i] !== window) parent[i].postMessage(m, "*"); } catch (e) { /* sem acesso às outras */ } };
+const oiPara = w => { const n = novoId() + novoId(); perguntei.set(w, n); w.postMessage({ cvT: "oi", n }, "*"); };
+const oiTodas = () => { if (PD.sg !== 0) try { for (let i = 0; i < parent.length; i++) if (parent[i] !== window) oiPara(parent[i]); } catch (e) { /* sem acesso às outras */ } };
+function entreTodos(m, w) {
+  if (!w || w === window || PD.sg === 0) return; const manda = x => w.postMessage(x, "*"), meu = perguntei.get(w);
+  if (m.cvT === "mudou") return oiPara(w);
+  if (m.cvT === "oi") { if (!PD.sg) return; const n = novoId() + novoId(); perguntei.set(w, meu || n); return manda({ cvT: "tenho", n: perguntei.get(w), r: m.n, p: prova(m.n) }); }
+  if (!meu) return;
+  if (m.cvT === "tenho" && m.r === meu) { const certo = PD.sg && m.p === prova(meu); if (PD.sg && !certo && !aberto()) return; return manda({ cvT: "pede", n: m.n, p: PD.sg ? prova(m.n) : "" }); }
+  if (m.cvT === "pede" && PD.sg && m.n === meu && (m.p === prova(meu) || aberto())) return manda({ cvT: "toma", d: JSON.parse(deTodosObj()) });
+  if (m.cvT === "toma" && m.d?.sg && (!PD.sg || m.d.sg === PD.sg || aberto())) {
+    const antes = deTodos(PD), d = { ...PD }; juntarTodos(d, m.d); d.sg = !PD.sg || m.d.sg < PD.sg ? m.d.sg : PD.sg; d.ab = Math.max(PD.ab || 0, m.d.ab || 0);
+    if (deTodos(d) !== antes) { PD = d; sujo = true; salvar(); if (S.pa && !raiz?.querySelector("input:focus,textarea:focus")) pintar(); paraTodas({ cvT: "mudou" }); }
+    else if (faltaNele(m.d)) paraTodas({ cvT: "mudou" });
+  }
+}
+const deTodosObj = () => JSON.stringify({ ok: PD.ok, ow: PD.ow, fk: PD.fk, vw: PD.vw, vl: PD.vl, lw: PD.lw, vozes: PD.vozes, sg: PD.sg, ab: PD.ab });
+const faltaNele = o => { const d = { ...o }; juntarTodos(d, PD); return deTodos(d) !== deTodos(o) || o.sg !== PD.sg; };
 function receberPD(novo) {
   const meu = PD, cvt = { ...novo.cvt }; let atrasada = false; // a cópia que chegou não tem algo que esta conversa anotou?
   for (const [k, v] of Object.entries(meu.cvt || {})) if (!cvt[k] || (v.w || 0) > (cvt[k].w || 0)) { cvt[k] = v; atrasada = true; }
   PD = { ...novo, cvt: Object.fromEntries(Object.entries(cvt).sort((a, b) => (b[1].w || 0) - (a[1].w || 0)).slice(0, 60)) };
   if ((meu.tw || 0) > (novo.tw || 0)) { PD.turmas = meu.turmas; PD.tw = meu.tw; atrasada = true; }
-  if ((meu.vw || 0) > (novo.vw || 0)) { PD.fk = meu.fk; PD.vozes = meu.vozes; PD.vw = meu.vw; atrasada = true; }
-  if ((meu.ow || 0) > (novo.ow || 0)) { PD.ok = meu.ok; PD.ow = meu.ow; atrasada = true; }
+  const veio = deTodos(PD); juntarTodos(PD, meu); if ((meu.sw || 0) > (novo.sw || 0) || PD.sg == null) { PD.sg = meu.sg; PD.sw = meu.sw; PD.ab = meu.ab; } if (deTodos(PD) !== veio) atrasada = true;
   semGoogle();
   if ((meu.cv?.v || 0) > (novo.cv?.v || 0)) { PD.cv = meu.cv; atrasada = true; }
   if (atrasada) { sujo = true; salvar(); }
@@ -206,6 +238,7 @@ const ouvintes = new Set();
 window.addEventListener("message", e => {
   const d = e.data; if (!d) return;
   relogio.acelerar();
+  if (d.cvT) return entreTodos(d, e.source);
   if (d.cvMudou || d.cvPede || d.cvToma) return deOutra(d, e.source);
   if (e.source !== window.parent) return;
   const novo = d.type === "event" && d.data?.updates?.character?.customData; // o que outra conversa do mesmo personagem gravou chega aqui

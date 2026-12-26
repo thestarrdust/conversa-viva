@@ -12,7 +12,7 @@ function vozDoAparelho(x, p) {
   });
 }
 /* Voz clonada: o Fish Audio lê a fala imitando a amostra que você deu para a pessoa. Só usa o modelo gratuito, nunca o pago. */
-const chaveVoz = p => semAcento(nomeDe(p)), vozDe = p => PD.vozes?.[chaveVoz(p)] || null, temVoz = p => !!(PD.fk && vozDe(p));
+const chaveVoz = p => semAcento(nomeDe(p)), vozDe = p => { const v = PD.vozes?.[chaveVoz(p)]; return v && !v.x ? v : null; }, temVoz = p => !!(PD.fk && vozDe(p));
 let vozErro = "", wavSempre = false; const audios = new Map(); // áudios já feitos, só enquanto a página está aberta
 const bytes = u => Uint8Array.from(atob(u.split(",")[1]), c => c.charCodeAt(0));
 function msgpack(v) { // o formato em que o serviço aceita áudio junto do texto
