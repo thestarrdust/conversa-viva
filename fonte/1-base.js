@@ -23,7 +23,7 @@ const PADRAO = {
   limpeza: true,     // corta falas de outra pessoa e frases de robô
 };
 
-const VERSAO = 14;
+const VERSAO = 15;
 
 /* ================= relógio =================
    Este código roda num quadro escondido da página, e o navegador atrasa os relógios de quadros escondidos para uma volta
@@ -251,6 +251,18 @@ window.addEventListener("message", e => {
 // Guarda o estado (e os botões). Se a gravação foi junto com mensagens, o Perchance ignora o estado (regra 1): então grava de novo.
 let salvando = null, falta = false, botoesNovos = null, botoesVez = null;
 function salvar() { falta = true; return salvando ||= naFila(gravar).finally(() => { salvando = null; if (falta) salvar(); }); }
+/* Imagens realistas: o Perchance junta estes dois textos a toda descrição de imagem. O que já havia nesses campos fica guardado em PD.imO. */
+const FOTO_INI = "Candid real-life photograph, photorealistic, natural light.";
+const FOTO_FIM = ". Unedited photo, sharp focus, true-to-life colors and textures, natural imperfections, correct anatomy and proportions, coherent background. (negativePrompt:::drawing, illustration, painting, anime, cartoon, 3d render, cgi, doll, plastic skin, airbrushed, deformed, bad anatomy, bad hands, extra fingers, fused fingers, missing fingers, extra limbs, duplicated person, distorted face, asymmetrical eyes, crossed eyes, warped objects, text, watermark, logo, blurry, low quality, jpeg artifacts, nudity)";
+const fotoReal = () => PD.imR !== false;
+function acertarImagens() {
+  const c = oc.character, i = c.imagePromptPrefix || "", f = c.imagePromptSuffix || "", nossa = i.startsWith("Candid real-life photograph");
+  if (fotoReal()) { if (i === FOTO_INI && f === FOTO_FIM) return; if (!nossa) { PD.imO = { i, f }; sujo = true; } c.imagePromptPrefix = FOTO_INI; c.imagePromptSuffix = FOTO_FIM; }
+  else if (nossa) { c.imagePromptPrefix = PD.imO?.i || ""; c.imagePromptSuffix = PD.imO?.f || ""; }
+}
+// a descrição que a IA escreveu às vezes pede desenho: tira só o nome do estilo, de dentro da imagem
+const RE_DESENHO = /(?<![\p{L}])(?:(?:in |no |em )?(?:an? )?(?:estilo |style of )?(?:anime|mang[aá]|cartoon|ghibli|pixar)(?:[- ]?(?:style|art|artwork|estilo))?|digital (?:art|painting|illustration)|arte digital|ilustração digital|desenho animado|concept art|3d render(?:ing)?|cgi|artstation|unreal engine(?: \d)?)(?![\p{L}])\s*,?/giu;
+const semDesenho = t => t.replace(/<image>([\s\S]*?)<\/image>/gi, (tudo, d) => { const x = d.replace(RE_DESENHO, " "); return x === d || !/\p{L}/u.test(x.replace(/\(img\d+:0\)/, "")) ? tudo : `<image>${x.replace(/\s+([,.])/g, "$1").replace(/,\s*,/g, ",").replace(/ {2,}/g, " ").replace(/^[\s,.]+/, "").trim()}</image>`; });
 async function gravar() {
   await espera(20); await quieto();
   falta = false; podar();
@@ -259,7 +271,7 @@ async function gravar() {
   const ouvir = tipo => { if (lido && !fim) fim = tipo; };
   ouvintes.add(ouvir);
   if (b) oc.thread.shortcutButtons = b.map((x, i) => i ? x : { ...x, cv: n });
-  const mp = sujo; sujo = false; if (mp) oc.character.customData = copia(PD);
+  acertarImagens(); const mp = sujo; sujo = false; if (mp) oc.character.customData = copia(PD);
   oc.thread.customData = c;
   while (!fim && oc.thread.messages === ref && Date.now() - t0 < 6000) await espera(15);
   ouvintes.delete(ouvir);

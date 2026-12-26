@@ -276,6 +276,7 @@ async function chegouDela(m) {
   }
   if (sincronizar()) depois(botoes);
   if (cfg("limpeza") && Date.now() - ultimoStream < 15000) mexeu = await limpar(m) || mexeu;
+  if (fotoReal() && /<image>/i.test(m.content || "")) { const x = semDesenho(m.content); if (x !== m.content) { m.content = x; mexeu = true; } }
   S.horas[id] = agora();
   const texto = m.content, quem = autorDe(m);
   depois(async () => { await salvar(); if (quem) falarVoz(texto, quem, id); if (!/<image>/i.test(texto)) extras(meu, id); });
