@@ -23,7 +23,7 @@ const PADRAO = {
   limpeza: true,     // corta falas de outra pessoa e frases de robô
 };
 
-const VERSAO = 12;
+const VERSAO = 13;
 
 /* ================= relógio =================
    Este código roda num quadro escondido da página, e o navegador atrasa os relógios de quadros escondidos para uma volta
@@ -118,6 +118,7 @@ const fichaEu = () => trocar(oc.thread.userCharacter.roleInstruction || oc.chara
 // Dados guardados no personagem (valem para todas as conversas dele). Mais de uma conversa pode gravar ao mesmo tempo,
 // então as cópias são juntadas: em cada item vale a anotação mais nova (w = quando foi anotada).
 let PD = copia(oc.character.customData) || {}, sujo = false;
+const semGoogle = () => { if ("gk" in PD || "gw" in PD) { delete PD.gk; delete PD.gw; sujo = true; } }; semGoogle(); // chave que as versões 10 a 12 usavam
 const noPersonagem = f => { f(PD); sujo = true; return salvar(); };
 function receberPD(novo) {
   const meu = PD, cvt = { ...novo.cvt }; let atrasada = false; // a cópia que chegou não tem algo que esta conversa anotou?
@@ -125,7 +126,8 @@ function receberPD(novo) {
   PD = { ...novo, cvt: Object.fromEntries(Object.entries(cvt).sort((a, b) => (b[1].w || 0) - (a[1].w || 0)).slice(0, 60)) };
   if ((meu.tw || 0) > (novo.tw || 0)) { PD.turmas = meu.turmas; PD.tw = meu.tw; atrasada = true; }
   if ((meu.vw || 0) > (novo.vw || 0)) { PD.fk = meu.fk; PD.vozes = meu.vozes; PD.vw = meu.vw; atrasada = true; }
-  if ((meu.gw || 0) > (novo.gw || 0)) { PD.gk = meu.gk; PD.gw = meu.gw; atrasada = true; }
+  if ((meu.ow || 0) > (novo.ow || 0)) { PD.ok = meu.ok; PD.ow = meu.ow; atrasada = true; }
+  semGoogle();
   if ((meu.cv?.v || 0) > (novo.cv?.v || 0)) { PD.cv = meu.cv; atrasada = true; }
   if (atrasada) { sujo = true; salvar(); }
   chegouPD();
